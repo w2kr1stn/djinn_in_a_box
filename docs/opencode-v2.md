@@ -71,7 +71,10 @@ declares provider `local`, model `primary` and `{env:LOCAL_MODEL_BASE_URL}` with
 a credential or server address. Add its provider declaration to your personal
 `opencode.json`, preserving unrelated settings. Adapt its capabilities, token
 limits and reasoning-effort variants to your server; it does not select a
-default model.
+default model. Without `model`, OpenCode falls back to its own hosted default
+model, so a session started without choosing a model leaves your machine. To keep
+sessions local, also set `"model": "local/primary"` in your personal
+`opencode.json`.
 
 Set the endpoint through `djinn config edit`:
 
