@@ -287,13 +287,18 @@ def test_interrupt_during_foreground_start_removes_dev_and_state(
             ["rm", "-f", dev_id],
         ]
         assert shutdown_index is not None
-        removal_index = next(index for index, call in enumerate(calls)
-                             if call["argv"] == ["rm", "-f", dev_id])
+        removal_index = next(
+            index for index, call in enumerate(calls) if call["argv"] == ["rm", "-f", dev_id]
+        )
         assert calls[removal_index]["ppid"] == os.getpid()
         final_inspections = [
-            index for index, call in enumerate(calls)
-            if index >= shutdown_index and call == {
-                "ppid": observer.pid, "argv": ["container", "inspect", "djinn"],
+            index
+            for index, call in enumerate(calls)
+            if index >= shutdown_index
+            and call
+            == {
+                "ppid": observer.pid,
+                "argv": ["container", "inspect", "djinn"],
             }
         ]
         # Observer inspections after the shutdown cutoff and before the creator's
@@ -438,9 +443,7 @@ def test_runtime_requires_owner_only_directory_and_matching_uid(git_inputs, monk
 def test_empty_identities_skip_git_runtime(git_inputs, fake_docker, monkeypatch):
     config = git_inputs.model_copy(
         update={
-            "git": git_inputs.git.model_copy(
-                update={"identities": {}, "signing_identity": None}
-            )
+            "git": git_inputs.git.model_copy(update={"identities": {}, "signing_identity": None})
         }
     )
     monkeypatch.setattr(host_runtime, "CONTAINER_USER_UID", os.getuid() + 1)
@@ -477,7 +480,10 @@ def test_startup_deadline_releases_pending_runtime(git_inputs, monkeypatch):
                 "container_name": "djinn",
                 "creator_pid": os.getpid(),
                 "creator_token": host_runtime.process_token(os.getpid()),
-                "keys": [], "git_enabled": True, "resources": {}, "volumes": [],
+                "keys": [],
+                "git_enabled": True,
+                "resources": {},
+                "volumes": [],
             }
         )
     )
@@ -599,8 +605,7 @@ def test_live_runtime_control_files_are_private(git_inputs, fake_docker, monkeyp
         private = set(host_sealing.private_state_paths().values())
         files = {path for path in root.rglob("*") if not path.is_dir()} | writes
         files = {
-            path for path in files
-            if path.relative_to(root).parts[0] not in {"public", "export"}
+            path for path in files if path.relative_to(root).parts[0] not in {"public", "export"}
         }
         assert root / "private/agent.sock" in files
         assert root / host_runtime.STATE_TMP in files
@@ -609,7 +614,8 @@ def test_live_runtime_control_files_are_private(git_inputs, fake_docker, monkeyp
             any(path == entry or entry in path.parents for entry in private) for path in files
         )
         controls = {
-            path for path in private
+            path
+            for path in private
             if path.is_relative_to(root) and path.relative_to(root).parts[0] != "private"
         }
         assert controls == {path for path in files if path.parent == root}

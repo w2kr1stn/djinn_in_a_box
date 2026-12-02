@@ -246,10 +246,7 @@ def test_mark_terminated_owner_matrix(fake_docker, evidence, capsys, outcome):
         evidence["Id"] = "a" * 64
     inventory(fake_docker, **({} if outcome == "absent" else {identity: evidence}))
     behavior(fake_docker, inspect_error=outcome == "error")
-    assert (
-        pm.mark_terminated(fake_docker.binary, identity, STARTED)
-        is None
-    )
+    assert pm.mark_terminated(fake_docker.binary, identity, STARTED) is None
     root = pm.records_root(create=False)
     marked = (root / "provenance.json").exists()
     assert marked is (outcome in {"succeeded", "stopped"})
@@ -269,9 +266,15 @@ def test_mark_terminated_owner_matrix(fake_docker, evidence, capsys, outcome):
 def test_marker_cap_and_refresh_order(fake_docker, monkeypatch):
     monkeypatch.setattr(pm, "MARKER_LIMIT", 2)
     for identity in ("a", "b", "a", "c"):
-        inventory(fake_docker, **{identity: {
-            "Id": identity, "State": {"Running": False, "StartedAt": STARTED},
-        }})
+        inventory(
+            fake_docker,
+            **{
+                identity: {
+                    "Id": identity,
+                    "State": {"Running": False, "StartedAt": STARTED},
+                }
+            },
+        )
         pm.mark_terminated(fake_docker.binary, identity, STARTED)
     assert list(pm._markers(pm.records_root(create=False))) == ["a", "c"]
 
@@ -431,8 +434,9 @@ def test_observation_key(fake_docker):
 
 def observer_exit(fake, state="key-set-changed", expected="dev", actual=None, **kwargs):
     observed = {"state": state, "expected_id": expected, "actual_id": actual}
-    return pm.record("observer-exit", docker_path=fake.binary, candidates=[], observed=observed,
-                     **kwargs)
+    return pm.record(
+        "observer-exit", docker_path=fake.binary, candidates=[], observed=observed, **kwargs
+    )
 
 
 def test_detail_is_optional_capped_and_bounded(fake_docker):
@@ -441,17 +445,20 @@ def test_detail_is_optional_capped_and_bounded(fake_docker):
     none = observer_exit(fake_docker, runtime_generation="g2", detail=None)
     assert "detail" not in document(none)
     long = "é" * pm.STRING_BYTES
-    capped = document(observer_exit(
-        fake_docker, runtime_generation="g3",
-        detail={"text": long, "rebinds": [long, "b", "c", "d", "e", "f"]},
-    ))["detail"]
+    capped = document(
+        observer_exit(
+            fake_docker,
+            runtime_generation="g3",
+            detail={"text": long, "rebinds": [long, "b", "c", "d", "e", "f"]},
+        )
+    )["detail"]
     assert len(capped["text"].encode()) <= pm.STRING_BYTES
     assert len(capped["rebinds"]) == 5
     assert all(len(item.encode()) <= pm.STRING_BYTES for item in capped["rebinds"])
     stamps = [f"2026-10-21T10:00:0{index}+00:00" for index in range(5)]
-    exact = document(observer_exit(
-        fake_docker, runtime_generation="g4", detail={"rebinds": stamps}
-    ))["detail"]
+    exact = document(
+        observer_exit(fake_docker, runtime_generation="g4", detail={"rebinds": stamps})
+    )["detail"]
     assert exact == {"rebinds": stamps}
 
 
@@ -1138,8 +1145,10 @@ def provenance_violations(sources):
                 ):
                     violations.append(f"{path}:{node.lineno}: filename outside its declaration")
             if not (
-                isinstance(node, ast.Name) and node.id == "_PROVENANCE_NAME"
-                or isinstance(node, ast.Attribute) and node.attr == "_PROVENANCE_NAME"
+                isinstance(node, ast.Name)
+                and node.id == "_PROVENANCE_NAME"
+                or isinstance(node, ast.Attribute)
+                and node.attr == "_PROVENANCE_NAME"
             ):
                 continue
             parent = parents[node]
@@ -1160,9 +1169,8 @@ def provenance_violations(sources):
                     and isinstance(parent.op, ast.Div)
                     and isinstance(grandparent, ast.Call)
                     and ast.unparse(grandparent.func) == "os.open"
-                    and ast.unparse(grandparent.args[1]) == (
-                        "os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK"
-                    )
+                    and ast.unparse(grandparent.args[1])
+                    == ("os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK")
                     and enclosing(node) == "_markers"
                 ):
                     continue

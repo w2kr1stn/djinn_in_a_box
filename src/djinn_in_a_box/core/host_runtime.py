@@ -369,9 +369,7 @@ def cleanup_owned(
                     timeout=agent_docker.STOP_TIMEOUT_SECONDS,
                     root=records_root,
                 )
-            _teardown_container(
-                docker_path, resource, "rm", "-f", record["id"], root=records_root
-            )
+            _teardown_container(docker_path, resource, "rm", "-f", record["id"], root=records_root)
     for name in state.get("volumes", []):
         volume = inspect_object(name, docker_path, missing="volume")
         if volume is None:
@@ -645,8 +643,11 @@ class GitRuntime:
         try:
             with creation_guard(self.root):
                 if cleanup_owned(
-                    self.root, self.generation, self.docker_path,
-                    terminate_dev=True, incident="runtime-close",
+                    self.root,
+                    self.generation,
+                    self.docker_path,
+                    terminate_dev=True,
+                    incident="runtime-close",
                 ):
                     clear_state(self.root, self.generation)
         except (GitSSHError, OSError, subprocess.SubprocessError) as exc:
@@ -699,8 +700,11 @@ def git_runtime(config: AppConfig, container_name: str) -> Iterator[GitRuntime]:
                     "a dev container already owns the runtime; clean it from the host first"
                 )
             if not cleanup_owned(
-                root, previous["generation"], runtime.docker_path,
-                terminate_dev=stale_dev, incident="start-reclaim"
+                root,
+                previous["generation"],
+                runtime.docker_path,
+                terminate_dev=stale_dev,
+                incident="start-reclaim",
             ):
                 raise GitSSHError("previous runtime ownership is unknown")
             if previous.get("agent_pid", -1) > 0:
@@ -874,8 +878,9 @@ def _terminal_line(code: str, error: str | None, rebinds: list[str]) -> None:
     _say(line)
 
 
-def _publish_observer_exit(root: Path, generation: str, code: str, error: str | None,
-                           rebinds: list[str]) -> bool:
+def _publish_observer_exit(
+    root: Path, generation: str, code: str, error: str | None, rebinds: list[str]
+) -> bool:
     """Under the guard: the cause into state.json, then the dev-visible file; best effort.
 
     Returns whether the state still belongs to this generation.
@@ -889,7 +894,10 @@ def _publish_observer_exit(root: Path, generation: str, code: str, error: str | 
     if error:
         detail = f"{fixed}: {error}"[:OBSERVER_DETAIL_CHARS]  # the fixed text always fits whole
     fresh["observer_exit"] = {
-        "code": code, "detail": detail, "time": when, "rebinds": rebinds[-FILTER_REBINDS:],
+        "code": code,
+        "detail": detail,
+        "time": when,
+        "rebinds": rebinds[-FILTER_REBINDS:],
     }
     try:
         save_state(root, fresh)
@@ -1071,7 +1079,7 @@ def observe(root: Path, lock_fd: int, docker_path: str, records_root: Path) -> N
                                             OSError,
                                             ValueError,
                                             RuntimeError,
-                                            subprocess.SubprocessError
+                                            subprocess.SubprocessError,
                                         ) as exc:
                                             try:
                                                 dev = None
@@ -1090,8 +1098,13 @@ def observe(root: Path, lock_fd: int, docker_path: str, records_root: Path) -> N
                                                     is not False
                                                 ):
                                                     _teardown_container(
-                                                        docker_path, dev, "stop", "-t", "3",
-                                                        dev_id, root=records_root,
+                                                        docker_path,
+                                                        dev,
+                                                        "stop",
+                                                        "-t",
+                                                        "3",
+                                                        dev_id,
+                                                        root=records_root,
                                                     )
                                             finally:
                                                 # Fail closed also when the defensive stop fails.
@@ -1127,7 +1140,10 @@ def observe(root: Path, lock_fd: int, docker_path: str, records_root: Path) -> N
                                             run_runtime_command(docker_path, "start", record["id"])
                                         elif resource.get("State", {}).get("Running") is True:
                                             _teardown_container(
-                                                docker_path, resource, "stop", record["id"],
+                                                docker_path,
+                                                resource,
+                                                "stop",
+                                                record["id"],
                                                 root=records_root,
                                             )
                                 settled[service] = target
@@ -1149,7 +1165,8 @@ def observe(root: Path, lock_fd: int, docker_path: str, records_root: Path) -> N
                             and now >= rebind_after
                         ):
                             rebind_marks[:] = [
-                                mark for mark in rebind_marks
+                                mark
+                                for mark in rebind_marks
                                 if now - mark < FILTER_REBIND_WINDOW_SECONDS
                             ]
                             if len(rebind_marks) >= FILTER_REBINDS:
@@ -1187,7 +1204,8 @@ def observe(root: Path, lock_fd: int, docker_path: str, records_root: Path) -> N
                             if latest is None or latest["generation"] != generation:
                                 break
                             latest["filter_rebinds"] = [
-                                *latest.get("filter_rebinds", []), *pending
+                                *latest.get("filter_rebinds", []),
+                                *pending,
                             ][-FILTER_REBINDS:]
                             save_state(root, latest)
                             pending.clear()
@@ -1256,8 +1274,11 @@ def observe(root: Path, lock_fd: int, docker_path: str, records_root: Path) -> N
                     except Exception as exc:  # a diagnostic must never skip the cleanup
                         _say(f"{_utc()} observer-exit: not published: {exc}")
                     if cleanup_owned(
-                        root, generation, docker_path,
-                        incident="observer-cleanup", records_root=records_root,
+                        root,
+                        generation,
+                        docker_path,
+                        incident="observer-cleanup",
+                        records_root=records_root,
                     ):
                         clear_state(root, generation)
                     else:
@@ -1304,7 +1325,10 @@ def start_hostctl_observer(helper_id: str, generation: str, docker_path: str) ->
 
 
 def observe_hostctl(
-    helper_id: str, generation: str, docker_path: str, records_root: Path | None = None,
+    helper_id: str,
+    generation: str,
+    docker_path: str,
+    records_root: Path | None = None,
 ) -> None:
     """Enroll and report; every exit verifies closure of this ID and generation."""
     from djinn_in_a_box.core import hostctl
@@ -1367,10 +1391,16 @@ def observe_hostctl(
             # Coalesce repeated failures, whatever their reasons: one row per note interval plus
             # the final count on closure; an unpublished row is refreshed in place (bounded queue).
             nonlocal noted
-            row: tuple[str, dict[str, Any]] = ("relay-close-failed", {
-                "generation": generation, "helper_id": helper_id,
-                "attempt": attempt, "reason": failed_reason, "first": first,
-            })
+            row: tuple[str, dict[str, Any]] = (
+                "relay-close-failed",
+                {
+                    "generation": generation,
+                    "helper_id": helper_id,
+                    "attempt": attempt,
+                    "reason": failed_reason,
+                    "first": first,
+                },
+            )
             queued = [index for index, item in enumerate(pending) if item[0] == row[0]]
             if queued:
                 pending[queued[0]] = row
@@ -1413,12 +1443,14 @@ def observe_hostctl(
                                 if guarded and started_at:
                                     with contextlib.suppress(Exception):
                                         hostctl._helper_marker(  # pyright: ignore[reportPrivateUsage]
-                                            helper_id, started_at,
+                                            helper_id,
+                                            started_at,
                                         )
                         else:
                             verified = ("relay-closed", time.monotonic())
                         if (
-                            guarded and fresh is not None
+                            guarded
+                            and fresh is not None
                             and fresh["Id"] == helper_id
                             and hostctl.generation(fresh) == generation
                         ):
@@ -1554,9 +1586,15 @@ def observe_hostctl(
                     and enrollment.poll() == 0
                     and node.get("BackendState") == "Running"
                 ):
-                    pending.append(("relay-refused", {
-                        "generation": generation, "reason": str(exc),
-                    }))
+                    pending.append(
+                        (
+                            "relay-refused",
+                            {
+                                "generation": generation,
+                                "reason": str(exc),
+                            },
+                        )
+                    )
                     return
             actual = inspect_dev("djinn", docker_path)
             # A no-dev window admits a new dev only through the guarded creator.
@@ -1597,7 +1635,8 @@ def observe_hostctl(
     except BaseException as exc:
         log(f"Hostctl observation gap: {exc}")
         if not isinstance(
-            exc, (KeyboardInterrupt, ValueError, OSError, RuntimeError, subprocess.SubprocessError),
+            exc,
+            (KeyboardInterrupt, ValueError, OSError, RuntimeError, subprocess.SubprocessError),
         ):
             raise
     finally:
@@ -1605,18 +1644,22 @@ def observe_hostctl(
         if external_teardown:
             with contextlib.suppress(Exception):
                 post_mortem.record(
-                    "hostctl-teardown", docker_path=docker_path,
-                    candidates=[post_mortem.Candidate(dev_id, True, dev_id)]
-                    if dev_id else [],
+                    "hostctl-teardown",
+                    docker_path=docker_path,
+                    candidates=[post_mortem.Candidate(dev_id, True, dev_id)] if dev_id else [],
                     observed={
                         "state": (
-                            "absent" if teardown is None
-                            else "replaced" if teardown[0] != dev_id else "stopped"
+                            "absent"
+                            if teardown is None
+                            else "replaced"
+                            if teardown[0] != dev_id
+                            else "stopped"
                         ),
                         "expected_id": dev_id,
                         "actual_id": teardown[0] if teardown else None,
                     },
-                    hostctl_generation=generation, root=records_root,
+                    hostctl_generation=generation,
+                    root=records_root,
                 )
         if enrollment is not None and enrollment.poll() is None:
             enrollment.terminate()

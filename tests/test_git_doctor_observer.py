@@ -12,10 +12,7 @@ from djinn_in_a_box.core.ssh_delivery import GitSSHError, read_public_delivery
 TIME = "2026-10-21T12:00:00+00:00"
 REBINDS = ["2026-10-21T11:59:00+00:00", TIME]
 MISMATCH = "key set/lifecycle not confirmed against current declarations"
-REMEDY = (
-    "See observer.log on the host; recreate dev from the host: "
-    "djinn clean, then djinn start."
-)
+REMEDY = "See observer.log on the host; recreate dev from the host: djinn clean, then djinn start."
 
 
 @pytest.fixture
@@ -27,8 +24,16 @@ def observer_doctor(git_inputs, monkeypatch):
     probes = []
 
     def run(
-        *, live=True, actual=("dev-1", True, "generation-1"), cause=None, rebinds=None,
-        export_error=None, private_error=None, loaded=None, private_loaded=None, proc_error=None,
+        *,
+        live=True,
+        actual=("dev-1", True, "generation-1"),
+        cause=None,
+        rebinds=None,
+        export_error=None,
+        private_error=None,
+        loaded=None,
+        private_loaded=None,
+        proc_error=None,
     ):
         state = {
             "observer_pid": 987654321,
@@ -39,7 +44,9 @@ def observer_doctor(git_inputs, monkeypatch):
         }
         if cause is not None:
             state["observer_exit"] = {
-                "code": cause, "detail": "host-only error detail", "time": TIME,
+                "code": cause,
+                "detail": "host-only error detail",
+                "time": TIME,
                 "rebinds": REBINDS,
             }
         if rebinds is not None:
@@ -133,8 +140,12 @@ def test_dead_observer_with_no_running_dev_warns_of_reclaim(observer_doctor, act
 @pytest.mark.parametrize("cause", [None, "dev-replaced", "future-cause"])
 @pytest.mark.parametrize(
     "actual",
-    [("dev-2", True, "generation-1"), ("dev-1", True, "generation-2"),
-     ("dev-2", False, "generation-1"), ("dev-1", False, "generation-2")],
+    [
+        ("dev-2", True, "generation-1"),
+        ("dev-1", True, "generation-2"),
+        ("dev-2", False, "generation-1"),
+        ("dev-1", False, "generation-2"),
+    ],
 )
 def test_dead_observer_with_other_dev_id_or_generation_warns(observer_doctor, actual, cause):
     row, probes = observer_doctor(live=False, actual=actual, cause=cause)
@@ -151,13 +162,18 @@ def test_dead_observer_with_other_dev_id_or_generation_warns(observer_doctor, ac
 @pytest.mark.parametrize(
     "error",
     [
-        FileNotFoundError("socket missing"), ConnectionRefusedError("socket refused"),
-        TimeoutError("socket unresponsive"), EOFError(), GitSSHError("invalid agent reply"),
-        ValueError("invalid response"), RuntimeError("probe failed"),
+        FileNotFoundError("socket missing"),
+        ConnectionRefusedError("socket refused"),
+        TimeoutError("socket unresponsive"),
+        EOFError(),
+        GitSSHError("invalid agent reply"),
+        ValueError("invalid response"),
+        RuntimeError("probe failed"),
     ],
 )
 def test_live_attached_observer_with_failed_filter_fails_before_rebind_warning(
-    observer_doctor, error,
+    observer_doctor,
+    error,
 ):
     row, probes = observer_doctor(export_error=error, rebinds=REBINDS)
     assert row.status == "fail"
@@ -197,8 +213,12 @@ def test_confirmed_delivery_without_rebinds_keeps_pass(observer_doctor, rebinds)
 
 @pytest.mark.parametrize(
     "actual",
-    [None, ("dev-1", False, "generation-1"), ("dev-2", True, "generation-1"),
-     ("dev-1", True, "generation-2")],
+    [
+        None,
+        ("dev-1", False, "generation-1"),
+        ("dev-2", True, "generation-1"),
+        ("dev-1", True, "generation-2"),
+    ],
 )
 def test_live_observer_without_attached_running_dev_keeps_warning(observer_doctor, actual):
     row, probes = observer_doctor(actual=actual, rebinds=REBINDS)
@@ -247,8 +267,12 @@ def test_dev_inspection_error_stays_unknown_warning(observer_doctor):
         ("123 (observer with ) brackets) " + " ".join(["S"] + ["0"] * 18 + ["token"]), True),
         ("123 (observer) " + " ".join(["Z"] + ["0"] * 18 + ["token"]), False),
         ("123 (observer) " + " ".join(["S"] + ["0"] * 18 + ["other-token"]), False),
-        ("123 (observer) S 0", None), ("123 (observer)", None), ("malformed", None),
-        (FileNotFoundError(), False), (PermissionError(), None), (OSError(), None),
+        ("123 (observer) S 0", None),
+        ("123 (observer)", None),
+        ("malformed", None),
+        (FileNotFoundError(), False),
+        (PermissionError(), None),
+        (OSError(), None),
     ],
 )
 def test_process_alive_distinguishes_live_gone_and_unknown(monkeypatch, stat, expected):

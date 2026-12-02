@@ -40,8 +40,10 @@ def test_cleanup_ignores_second_signal_and_restores(number):
 
 
 def test_non_main_thread_is_noop():
-    before = {number: signal.getsignal(number)
-              for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
+    before = {
+        number: signal.getsignal(number)
+        for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+    }
     results = []
 
     def worker():

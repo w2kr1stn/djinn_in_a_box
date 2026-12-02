@@ -198,9 +198,12 @@ description = "Broken agent"
 @pytest.mark.parametrize("port", [49380, 49381])
 def test_serve_port_round_trip(tmp_path: Path, port: int) -> None:
     path = tmp_path / "config.toml"
-    config = AppConfig.model_validate({
-        "code_dir": tmp_path, "serve": {"opencode_host_port": port},
-    })
+    config = AppConfig.model_validate(
+        {
+            "code_dir": tmp_path,
+            "serve": {"opencode_host_port": port},
+        }
+    )
     save_config(config, path)
 
     raw = tomllib.loads(path.read_text())
@@ -403,7 +406,8 @@ class TestAgentFileSafety:
         assert_agents_content_error(sample_agents_toml, "Invalid UTF-8 in")
 
     @pytest.mark.parametrize(
-        "content", ['agents = ["x"]', "[agents]\nx = 1", "[agents]", 'other = "x"'],
+        "content",
+        ['agents = ["x"]', "[agents]\nx = 1", "[agents]", 'other = "x"'],
         ids=["array", "scalar-agent", "empty", "missing"],
     )
     def test_invalid_shape(self, sample_agents_toml: Path, content: str) -> None:
@@ -476,9 +480,7 @@ class TestAgentFileSafety:
             monkeypatch.setattr(loader, "AGENTS_FILE", missing)
             assert set(load_agents()) == {"claude", "codex", "opencode", "claude-isolated"}
 
-    def test_missing_default_file(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_missing_default_file(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(loader, "AGENTS_FILE", tmp_path / "agents.toml")
         assert set(load_agents()) == {"claude", "codex", "opencode", "claude-isolated"}
 
@@ -603,8 +605,13 @@ class TestAgentFileSafety:
             ("file", os.O_RDONLY),
             ("file", os.O_CLOEXEC),
         ],
-        ids=["directory-readonly", "directory-only", "directory-cloexec", "file-readonly",
-             "file-cloexec"],
+        ids=[
+            "directory-readonly",
+            "directory-only",
+            "directory-cloexec",
+            "file-readonly",
+            "file-cloexec",
+        ],
     )
     def test_open_flags(
         self, sample_agents_toml: Path, monkeypatch: pytest.MonkeyPatch, kind: str, flag: int
@@ -631,7 +638,10 @@ class TestAgentFileSafety:
         self, sample_agents_toml: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         original_open, original_stat, original_read, original_close = (
-            os.open, os.fstat, os.read, os.close
+            os.open,
+            os.fstat,
+            os.read,
+            os.close,
         )
         descriptors: dict[str, int] = {}
         events: list[str] = []
@@ -756,7 +766,10 @@ def test_declarations_round_trip(tmp_path, kind):
     mounts = (
         {
             "archive.disk": {
-                "source": "/offline", "target": "/archive", "marker": ".ready", "read_only": True,
+                "source": "/offline",
+                "target": "/archive",
+                "marker": ".ready",
+                "read_only": True,
             },
             "plain": {"source": "/offline2", "target": "/plain"},
             "explicit-rw": {"source": "/offline3", "target": "/rw", "read_only": False},
@@ -766,21 +779,34 @@ def test_declarations_round_trip(tmp_path, kind):
         else {}
     )
     environment = {"CDP_HOST": "$HOST\n[value]", "EMPTY": ""} if kind != "empty" else {}
-    path.write_text(tomli_w.dumps({
-        "general": {"code_dir": str(tmp_path)}, "mounts": mounts, "environment": environment,
-    }))
+    path.write_text(
+        tomli_w.dumps(
+            {
+                "general": {"code_dir": str(tmp_path)},
+                "mounts": mounts,
+                "environment": environment,
+            }
+        )
+    )
     config = load_config(path)
     save_config(config, path)
     assert load_config(path) == config
     raw = tomllib.loads(path.read_text())
-    assert raw["mounts"] == ({
-        "archive.disk": {
-            "source": "/offline", "target": "/archive", "marker": ".ready", "read_only": True,
-        },
-        "plain": {"source": "/offline2", "target": "/plain"},
-        "explicit-rw": {"source": "/offline3", "target": "/rw"},
-        "worker": {"volume": True, "target": "/worker", "backup": "none"},
-    } if kind != "empty" else {})
+    assert raw["mounts"] == (
+        {
+            "archive.disk": {
+                "source": "/offline",
+                "target": "/archive",
+                "marker": ".ready",
+                "read_only": True,
+            },
+            "plain": {"source": "/offline2", "target": "/plain"},
+            "explicit-rw": {"source": "/offline3", "target": "/rw"},
+            "worker": {"volume": True, "target": "/worker", "backup": "none"},
+        }
+        if kind != "empty"
+        else {}
+    )
     assert "read_only = false" not in path.read_text()
     if kind != "empty":
         reloaded = load_config(path)

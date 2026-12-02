@@ -208,9 +208,13 @@ class TestSessionCommand:
         target = SessionTarget(container_id="container-123")
         blocked = WorkflowPreparationResult(
             False,
-            (WorkflowPreparationProblem(
-                "blocked", "Workflow blocked in a.toml[error].", "Resolve drift in a.toml[error]."
-            ),),
+            (
+                WorkflowPreparationProblem(
+                    "blocked",
+                    "Workflow blocked in a.toml[error].",
+                    "Resolve drift in a.toml[error].",
+                ),
+            ),
             ("Synchronized source changes into the canonical workflow: 2 changed, 1 removed.",),
         )
         with (
@@ -371,9 +375,7 @@ class TestSessionCommand:
         instance.refresh_opencode_workflow.assert_not_called()
         instance.preflight_check.assert_not_called()
 
-    def test_missing_running_image_stops_with_build_remedy(
-        self, tmp_path: Path
-    ) -> None:
+    def test_missing_running_image_stops_with_build_remedy(self, tmp_path: Path) -> None:
         target = SessionTarget(container_id="container-123")
         with (
             patch("djinn_in_a_box.commands.session.Path.home", return_value=tmp_path),

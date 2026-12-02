@@ -81,11 +81,15 @@ def test_bind_source_checks(tmp_path, monkeypatch, case, read_only):
         assert result.mounts[0].source == str(real)
         assert result.mounts[0].read_only is (read_only is True)
         fragment = result.compose_fragment()["services"]["dev"]
-        assert fragment["volumes"] == [{
-            "type": "bind", "source": str(real), "target": "/archive",
-            "bind": {"create_host_path": False},
-            **({"read_only": True} if read_only is True else {}),
-        }]
+        assert fragment["volumes"] == [
+            {
+                "type": "bind",
+                "source": str(real),
+                "target": "/archive",
+                "bind": {"create_host_path": False},
+                **({"read_only": True} if read_only is True else {}),
+            }
+        ]
         assert fragment["environment"]["DJINN_DECLARED_VOLUME_TARGETS"] == "[]"
     if case == "missing":
         assert not source.exists()
@@ -236,14 +240,17 @@ def test_managed_root_rule_matches_invocation(tmp_path, root):
     error = result.diagnostics[0].error
     assert error is not None
     assert (
-        f"target '{target}' conflicts with built-in mount '{root}' "
-        "(Djinn-managed volume root)"
+        f"target '{target}' conflicts with built-in mount '{root}' (Djinn-managed volume root)"
     ) in error
     mounts = docker.resolve_container_mounts((f"{tmp_path}:{target}",))
     with pytest.raises(docker.MountCollisionError) as exc_info:
         docker.validate_container_mounts(
-            mounts, AppConfig(code_dir=tmp_path), docker.DockerMode.NONE,
-            shell_args=[], sops_args=[], zone_overlay_targets=(),
+            mounts,
+            AppConfig(code_dir=tmp_path),
+            docker.DockerMode.NONE,
+            shell_args=[],
+            sops_args=[],
+            zone_overlay_targets=(),
         )
     assert str(exc_info.value) == (
         f"Mount {tmp_path} -> {target} conflicts with Djinn-managed path {root} "
@@ -257,11 +264,7 @@ def test_managed_root_rule_matches_invocation(tmp_path, root):
     ids=lambda root: str(root) if root is not None else "existing-cache-other",
 )
 def test_declared_managed_root_sibling_is_allowed(tmp_path, root):
-    target = (
-        root.with_name(root.name + "2")
-        if root is not None
-        else Path("/home/dev/.cache/other")
-    )
+    target = root.with_name(root.name + "2") if root is not None else Path("/home/dev/.cache/other")
     result = resolve(
         tmp_path,
         {"worker": {"volume": True, "target": str(target), "backup": "none"}},
@@ -333,9 +336,7 @@ def test_volume_name_collision(tmp_path, actual):
 def test_codex_daemon_environment_is_reserved(tmp_path, key):
     assert key in RESERVED_ENVIRONMENT
     result = resolve(tmp_path, environment={key: "/outside"})
-    assert any(
-        key in (d.error or "") and "reserved" in (d.error or "") for d in result.diagnostics
-    )
+    assert any(key in (d.error or "") and "reserved" in (d.error or "") for d in result.diagnostics)
 
 
 def test_codex_sqlite_environment_is_reserved(tmp_path):
@@ -388,8 +389,6 @@ def test_declared_dynamic_reservations(tmp_path, monkeypatch, case):
     docker.ensure_host_env(config)
     for name in (
         "get_shell_mount_args",
-
-
         "get_sops_age_key_mount_args",
     ):
         monkeypatch.setattr(docker, name, lambda *args: [])

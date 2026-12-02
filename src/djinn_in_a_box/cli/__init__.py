@@ -14,8 +14,7 @@ def version_callback(name: str) -> Callable[[bool], None]:
     def callback(value: bool) -> None:
         if value:
             console.print(
-                f"[primary.bold]{name}[/primary.bold] "
-                f"[secondary]{__version__}[/secondary]"
+                f"[primary.bold]{name}[/primary.bold] [secondary]{__version__}[/secondary]"
             )
             raise typer.Exit()
 

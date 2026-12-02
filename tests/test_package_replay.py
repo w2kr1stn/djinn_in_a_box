@@ -117,6 +117,7 @@ def test_wrapper_streams_status_before_helper_finishes(tmp_path):
         stderr=subprocess.PIPE,
         stdin=subprocess.PIPE,
     ) as process:
+
         def read_stderr():
             for line in process.stderr:
                 lines.append(line)

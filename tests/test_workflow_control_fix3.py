@@ -50,14 +50,26 @@ def assert_seed_refusal(case, monkeypatch, checked, seed, target):
     assert "Traceback" not in checked.stderr
     assert publisher.PUBLISHER_WRITE_ERROR_PREFIX not in checked.stderr
     assert publisher.PUBLISHER_LOCK_ERROR_PREFIX not in checked.stderr
-    raw = next(line.removeprefix(publisher.PUBLISHER_DRIFT_ITEMS_PREFIX)
-               for line in checked.stderr.splitlines()
-               if line.startswith(publisher.PUBLISHER_DRIFT_ITEMS_PREFIX))
+    raw = next(
+        line.removeprefix(publisher.PUBLISHER_DRIFT_ITEMS_PREFIX)
+        for line in checked.stderr.splitlines()
+        if line.startswith(publisher.PUBLISHER_DRIFT_ITEMS_PREFIX)
+    )
     payload = json.loads(raw)
-    assert payload == {"items": [{
-        "class": "invalid-or-semantic", "origin": "seed", "root": str(seed),
-        "path": "AGENTS.md", "key": None, "reason": None,
-    }], "total": 1, "truncated": False}
+    assert payload == {
+        "items": [
+            {
+                "class": "invalid-or-semantic",
+                "origin": "seed",
+                "root": str(seed),
+                "path": "AGENTS.md",
+                "key": None,
+                "reason": None,
+            }
+        ],
+        "total": 1,
+        "truncated": False,
+    }
     parsed = session.parse_publisher_drift_items(checked.stderr)
     assert parsed is not None and parsed.labels == ("config/opencode/AGENTS.md (seed)",)
     refreshed = session._publisher_refresh_error(checked.stderr)
@@ -110,15 +122,30 @@ def test_seed_initial_open_eio_reaches_cli_and_consumers(discard_case, monkeypat
 
     def fail_open(name, flags, *args, **kwargs):
         parent = kwargs.get("dir_fd")
-        if (name == "AGENTS.md" and flags & os.O_PATH and parent is not None
-                and os.path.samestat(os.fstat(parent), seed_info)):
+        if (
+            name == "AGENTS.md"
+            and flags & os.O_PATH
+            and parent is not None
+            and os.path.samestat(os.fstat(parent), seed_info)
+        ):
             hits.append(name)
             raise OSError(errno.EIO, "synthetic seed initial-open I/O failure")
         return real_open(name, flags, *args, **kwargs)
 
-    argv = ["--view", str(seed), "--canonical-root", str(canonical),
-            "--target", str(target), "--manifest", str(target / publisher.RUNTIME_MANIFEST_NAME),
-            "--ignore", "opencode.json", "--profile", "opencode"]
+    argv = [
+        "--view",
+        str(seed),
+        "--canonical-root",
+        str(canonical),
+        "--target",
+        str(target),
+        "--manifest",
+        str(target / publisher.RUNTIME_MANIFEST_NAME),
+        "--ignore",
+        "opencode.json",
+        "--profile",
+        "opencode",
+    ]
     if check:
         argv.append("--check")
     with monkeypatch.context() as patch:
@@ -143,8 +170,11 @@ def test_view_entry_io_keeps_relative_path_and_cause(tmp_path, monkeypatch, stag
 
     def fail(name, *args, **kwargs):
         parent = kwargs.get("dir_fd")
-        if (name == "AGENTS.md" and parent is not None
-                and os.path.samestat(os.fstat(parent), child_info)):
+        if (
+            name == "AGENTS.md"
+            and parent is not None
+            and os.path.samestat(os.fstat(parent), child_info)
+        ):
             raise cause
         return operation(name, *args, **kwargs)
 
@@ -153,9 +183,13 @@ def test_view_entry_io_keeps_relative_path_and_cause(tmp_path, monkeypatch, stag
         publisher.snapshot_file_view(tmp_path, source="claude", item_origin="seed")
     error = raised.value
     assert error.drift_class is publisher.DriftClass.INVALID_OR_SEMANTIC
-    assert error.items == (publisher.DriftEntry(
-        publisher.DriftClass.INVALID_OR_SEMANTIC, PurePosixPath("nested/AGENTS.md"), origin="seed"
-    ),)
+    assert error.items == (
+        publisher.DriftEntry(
+            publisher.DriftClass.INVALID_OR_SEMANTIC,
+            PurePosixPath("nested/AGENTS.md"),
+            origin="seed",
+        ),
+    )
     assert isinstance(error.__cause__, publisher._ViewEntryError)
     assert error.__cause__.relative == PurePosixPath("nested/AGENTS.md")
     assert error.__cause__.__cause__ is cause
@@ -177,8 +211,9 @@ def test_itemless_refresh_uses_generic_except_source_changed(
         "source-changed" if kind == "source-changed" else "entrypoint-generic"
     ]
     assert refreshed == f"OpenCode workflow refresh failed: {kind}. Remedy: {remedy}"
-    checked = subprocess.CompletedProcess([], publisher.EXIT_CODES[publisher.DriftClass(kind)],
-                                          "", stderr)
+    checked = subprocess.CompletedProcess(
+        [], publisher.EXIT_CODES[publisher.DriftClass(kind)], "", stderr
+    )
     row = doctor_row(discard_case.config, monkeypatch, checked)
     assert row.status is doctor.Status.WARN and row.detail == "check unavailable"
 
@@ -186,10 +221,14 @@ def test_itemless_refresh_uses_generic_except_source_changed(
 @pytest.mark.parametrize("scope", ["start", "host"])
 @pytest.mark.parametrize("kind", list(publisher.DriftClass))
 def test_itemless_other_scopes_keep_existing_remedy(scope, kind):
-    key = "host-target-drift" if scope == "host" and kind is publisher.DriftClass.TARGET_DRIFT \
+    key = (
+        "host-target-drift"
+        if scope == "host" and kind is publisher.DriftClass.TARGET_DRIFT
         else kind.value
-    assert sync.workflow_remedy(kind, "claude", scope=scope) \
-        == sync.WORKFLOW_REMEDIES[key].format(source="claude")
+    )
+    assert sync.workflow_remedy(kind, "claude", scope=scope) == sync.WORKFLOW_REMEDIES[key].format(
+        source="claude"
+    )
 
 
 def test_clean_opencode_still_has_no_remedy():
@@ -205,8 +244,10 @@ def test_host_canonical_walk_failures_keep_classes_exits_and_advice(discard_case
     mode = source.stat().st_mode & 0o7777
     source.chmod(0o400)
     try:
-        for read in (lambda: publisher.snapshot_file_view(source, source="claude"),
-                     lambda: sync._fingerprint(source)):
+        for read in (
+            lambda: publisher.snapshot_file_view(source, source="claude"),
+            lambda: sync._fingerprint(source),
+        ):
             with pytest.raises(publisher.PublishError) as raised:
                 read()
             assert raised.value.drift_class is publisher.DriftClass.INVALID_OR_SEMANTIC

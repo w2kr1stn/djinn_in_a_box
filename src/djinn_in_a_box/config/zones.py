@@ -199,9 +199,7 @@ def _check_overlaps(agent: str, assignments: list[ZoneAssignment]) -> None:
 def _agent_candidates(agent: str, override: _ZoneLists | None) -> tuple[_Candidate, ...]:
     candidates: list[_Candidate] = []
     for zone in _ZONE_NAMES:
-        candidates.extend(
-            _Candidate(zone, path, True) for path in DEFAULT_ZONES[agent][zone]
-        )
+        candidates.extend(_Candidate(zone, path, True) for path in DEFAULT_ZONES[agent][zone])
         if override is not None:
             candidates.extend(_Candidate(zone, path, False) for path in getattr(override, zone))
     return tuple(candidates)

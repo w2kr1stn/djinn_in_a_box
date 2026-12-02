@@ -55,7 +55,7 @@ def test_credentials_refresh_only_and_stdin(tmp_path, agent):
     # A real child reads stdin, then atomically replaces its credential file.
     payload = (
         'read -r value; test "$value" = tty-input; '
-        f'test ! -e {shlex.quote(str(native / "settings.json"))}; '
+        f"test ! -e {shlex.quote(str(native / 'settings.json'))}; "
     )
     for name in names:
         path = shlex.quote(str(native / name))

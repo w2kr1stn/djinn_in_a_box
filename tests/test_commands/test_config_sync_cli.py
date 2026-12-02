@@ -27,10 +27,13 @@ _SENTINEL = "PRIVATE-WORKFLOW-BODY-SENTINEL"
 @pytest.fixture(autouse=True)
 def _runtime_inspection_inputs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     # Unit tests below inject canonical audits; runtime integration is exercised separately.
-    monkeypatch.setattr("djinn_in_a_box.commands.config.load_config",
-                        lambda: AppConfig(code_dir=tmp_path, config_root=tmp_path / "runtime"))
-    monkeypatch.setattr("djinn_in_a_box.commands.config.inspect_workflow_targets",
-                        lambda project, config: ())
+    monkeypatch.setattr(
+        "djinn_in_a_box.commands.config.load_config",
+        lambda: AppConfig(code_dir=tmp_path, config_root=tmp_path / "runtime"),
+    )
+    monkeypatch.setattr(
+        "djinn_in_a_box.commands.config.inspect_workflow_targets", lambda project, config: ()
+    )
     monkeypatch.setattr(doctor_module, "inspect_workflow_targets", lambda project, config: ())
 
 
@@ -59,7 +62,8 @@ def _audit(kind: DriftClass | None = None) -> ConfigSyncAudit:
         ),
         (DriftClass.TARGET_DRIFT, 1, WORKFLOW_REMEDIES["target-drift"].format(source="claude")),
         (
-            DriftClass.COLLISION, 1,
+            DriftClass.COLLISION,
+            1,
             "Move or remove the conflicting unmanaged workflow item, then retry.",
         ),
         (DriftClass.INVALID_OR_SEMANTIC, 1, CANONICAL_REMEDY),

@@ -40,9 +40,7 @@ def _confirm_host_workflow(review: HostWorkflowReview) -> bool:
     )
     err_console.print("Sources:")
     for source in review.sources:
-        err_console.print(
-            _review_text(f"  {source}"), markup=False, emoji=False, soft_wrap=True
-        )
+        err_console.print(_review_text(f"  {source}"), markup=False, emoji=False, soft_wrap=True)
     symbols = {"new": "+", "changed": "~", "removed": "-"}
     for change in review.changes:
         err_console.print(

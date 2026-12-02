@@ -102,9 +102,7 @@ def _corrupt(form: str, corruption: str, raw: bytes) -> bytes:
         items.append(dict(item))
     elif corruption == "foreign-path":
         item["path"] = (
-            "codex/operator-private.txt"
-            if form == "canonical-lean"
-            else "operator-private.txt"
+            "codex/operator-private.txt" if form == "canonical-lean" else "operator-private.txt"
         )
     elif corruption == "foreign-carrier-key":
         items[0] = {
@@ -200,9 +198,7 @@ def test_manifest_corruptions_fail_closed_consistently_and_preserve_the_tree(
     canonical.mkdir()
     target.mkdir()
     view = _runtime_view()
-    assert publish_workflow_view(
-        view, canonical, target, target / RUNTIME_MANIFEST_NAME
-    ).success
+    assert publish_workflow_view(view, canonical, target, target / RUNTIME_MANIFEST_NAME).success
     manifest_path = target / RUNTIME_MANIFEST_NAME
     raw = manifest_path.read_bytes()
     manifest_path.unlink()

@@ -152,8 +152,10 @@ def test_postmortem_doctor_row(tmp_path, monkeypatch, state, config_present):
     config = AppConfig(code_dir=tmp_path) if config_present else None
     row = next(r for r in doctor.run_checks(config) if r.name == "Post-mortem records")
     assert row.status is (Status.WARN if state == "bad-directory" else Status.PASS)
-    assert row.detail == {"none": "none", "kept": f"2 kept; latest {newest}",
-                          "bad-directory": "directory"}[state]
+    assert (
+        row.detail
+        == {"none": "none", "kept": f"2 kept; latest {newest}", "bad-directory": "directory"}[state]
+    )
     assert "secret" not in row.detail
 
 
@@ -196,11 +198,19 @@ def test_doctor_journal_readability_with_current_observation(tmp_path, monkeypat
 
     monkeypatch.setattr(type(journal), "open", opened)
     monkeypatch.setattr(host_runtime, "process_token", lambda pid: "token")
-    monkeypatch.setattr(hostctl, "snapshot", lambda: {
-        "helper": "helper-a", "state": "open", "observation": {
-            "time": host_runtime.time.time(), "observer_pid": 1, "observer_token": "token",
+    monkeypatch.setattr(
+        hostctl,
+        "snapshot",
+        lambda: {
+            "helper": "helper-a",
+            "state": "open",
+            "observation": {
+                "time": host_runtime.time.time(),
+                "observer_pid": 1,
+                "observer_token": "token",
+            },
         },
-    })
+    )
     row = next(r for r in hostctl_checks(None, daemon=True) if r.name == "Hostctl journal")
     assert row.status is (Status.WARN if read_error else Status.PASS)
     assert "journal is unreadable" in row.detail if read_error else "observer current" in row.detail
@@ -214,14 +224,20 @@ def test_doctor_tail_opening_anchors_current_generation(tmp_path, monkeypatch, f
     hostctl.journal("on", generation="current-B")
     if failure_first:
         hostctl.journal(
-            "relay-close-failed", generation="current-B", attempt=3, first="start",
+            "relay-close-failed",
+            generation="current-B",
+            attempt=3,
+            first="start",
             time="current",
         )
     hostctl.journal("relay-close-failed", generation="old-A", attempt=9, time="old")
     hostctl.journal("relay-closed", generation="old-A")
     if not failure_first:
         hostctl.journal(
-            "relay-close-failed", generation="current-B", attempt=3, first="start",
+            "relay-close-failed",
+            generation="current-B",
+            attempt=3,
+            first="start",
             time="current",
         )
     tail = (root / "journal.jsonl").read_bytes()[-65536:]
@@ -235,7 +251,10 @@ def test_doctor_last_opening_selects_existing_generation_state(tmp_path):
     hostctl.journal("diagnostic", generation="current-B")
     hostctl.journal("on", generation="old-A")
     hostctl.journal(
-        "relay-close-failed", generation="current-B", attempt=2, first="start",
+        "relay-close-failed",
+        generation="current-B",
+        attempt=2,
+        first="start",
         time="current",
     )
     hostctl.journal("on", generation="current-B")
@@ -248,7 +267,10 @@ def test_doctor_last_opening_selects_existing_generation_state(tmp_path):
 def test_doctor_without_opening_uses_first_seen_generation_order(tmp_path):
     hostctl.journal("relay-close-failed", generation="old-A", attempt=9)
     hostctl.journal(
-        "relay-close-failed", generation="current-B", attempt=2, first="start",
+        "relay-close-failed",
+        generation="current-B",
+        attempt=2,
+        first="start",
         time="current",
     )
     hostctl.journal("relay-close-failed", generation="old-A", attempt=10)

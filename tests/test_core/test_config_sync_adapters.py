@@ -240,12 +240,10 @@ def test_full_surface_projection_excludes_hooks_and_preserves_native_ones(
     rendered = render_native_workflow(read_native_workflow(source_root, source), target)
     owned = OWNERSHIP_MATRIX[target]
 
-    assert not {
-        item.relative_path for item in rendered.files
-    } & {hook.script_path for hook in owned.hooks}
-    assert not {
-        (item.carrier_path, item.key_path) for item in rendered.settings_fragments
-    } & {
+    assert not {item.relative_path for item in rendered.files} & {
+        hook.script_path for hook in owned.hooks
+    }
+    assert not {(item.carrier_path, item.key_path) for item in rendered.settings_fragments} & {
         (hook.carrier_path, ("hooks", hook.event))
         for hook in owned.hooks
         if hook.carrier_path and hook.event
@@ -410,8 +408,7 @@ def test_real_claude_python_hooks_are_not_projected_and_native_plugin_is_preserv
     assert first.success
     opencode_root = project / "config" / "opencode"
     assert not any(
-        (opencode_root / hook.script_path).exists()
-        for hook in OWNERSHIP_MATRIX["opencode"].hooks
+        (opencode_root / hook.script_path).exists() for hook in OWNERSHIP_MATRIX["opencode"].hooks
     )
     claude_view = load_canonical_delivery_view(project, "claude", config_path=config_path)
     assert claude_view.success and claude_view.view is not None
@@ -432,9 +429,9 @@ def test_real_claude_python_hooks_are_not_projected_and_native_plugin_is_preserv
     assert plugin.read_bytes() == plugin_bytes
     opencode_view = load_canonical_delivery_view(project, "opencode", config_path=config_path)
     assert opencode_view.success and opencode_view.view is not None
-    assert {
-        item.relative_path: item.content for item in opencode_view.view.files
-    }[PurePosixPath("plugins/ready-notify.js")] == plugin_bytes
+    assert {item.relative_path: item.content for item in opencode_view.view.files}[
+        PurePosixPath("plugins/ready-notify.js")
+    ] == plugin_bytes
 
 
 @pytest.mark.parametrize(
@@ -723,9 +720,7 @@ def test_synced_is_reserved_for_claude_only(tmp_path: Path, tool: ConfigSyncSour
         "---\nname: synced\ndescription: Sync\n---\n\nSync safely.\n",
     )
 
-    names = {
-        item.name for item in read_native_workflow(source_root, tool).artifacts if item.name
-    }
+    names = {item.name for item in read_native_workflow(source_root, tool).artifacts if item.name}
 
     assert "synced" in names
     assert _issue_ids(source_root, tool) == set()

@@ -82,9 +82,7 @@ def open_root(path: Path) -> int:
     return descriptor
 
 
-def _repair_unreadable_directory(
-    path: Path, mode: int, *, parent: int | None = None
-) -> int:
+def _repair_unreadable_directory(path: Path, mode: int, *, parent: int | None = None) -> int:
     with _os_errors(path):
         name = path if parent is None else path.name
         pin = os.open(name, os.O_PATH | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=parent)
@@ -97,7 +95,8 @@ def _repair_unreadable_directory(
                 raise PathContainmentError(path, reason)
             os.chmod(f"/proc/self/fd/{pin}", mode)
             descriptor = (
-                open_root(path) if parent is None
+                open_root(path)
+                if parent is None
                 else _open_child_directory(parent, path.name, create=False)
             )
             if descriptor is None:
@@ -137,12 +136,18 @@ def secure_root(path: Path, *, mode: int) -> None:
 
 @contextmanager
 def _directory(
-    root: Path, relative: PurePosixPath, *, create: bool, mode: int, secure: bool = False,
+    root: Path,
+    relative: PurePosixPath,
+    *,
+    create: bool,
+    mode: int,
+    secure: bool = False,
     tighten: bool = False,
 ) -> Iterator[int]:
     with _os_errors(root):
         descriptor = (
-            _open_root_to_secure(root, mode) if secure or (tighten and not relative.parts)
+            _open_root_to_secure(root, mode)
+            if secure or (tighten and not relative.parts)
             else open_root(root)
         )
     path = root
@@ -375,11 +380,14 @@ def install_tree(parent_fd: int, name: str, source: Path) -> None:
                 info = os.stat(name, dir_fd=parent_fd, follow_symlinks=False)
                 populated = os.fstat(directory)
             if not stat.S_ISDIR(info.st_mode) or (info.st_dev, info.st_ino) != (
-                populated.st_dev, populated.st_ino
+                populated.st_dev,
+                populated.st_ino,
             ):
                 reason: RefusalReason = (
-                    "symlink" if stat.S_ISLNK(info.st_mode)
-                    else "substituted" if stat.S_ISDIR(info.st_mode)
+                    "symlink"
+                    if stat.S_ISLNK(info.st_mode)
+                    else "substituted"
+                    if stat.S_ISDIR(info.st_mode)
                     else "not a directory"
                 )
                 raise PathContainmentError(_entry_path(parent_fd, name), reason)

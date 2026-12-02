@@ -85,8 +85,8 @@ def _harness(tmp_path: Path) -> Path:
         f'OPENCODE_RUNTIME_SETTINGS="{tmp_path / "opencode.json"}"\n'
         f'OPENCODE_RUNTIME_ROOT="{tmp_path / "runtime"}"\n'
         f'WORKFLOW_PUBLISHER="{ROOT / "src/djinn_in_a_box/core/workflow_publisher.py"}"\n'
-        'typeset -a opencode_protected_paths\n'
-        '_sync_opencode_personal() {\n'
+        "typeset -a opencode_protected_paths\n"
+        "_sync_opencode_personal() {\n"
         'echo "${1}:personal:$OPENCODE_RUNTIME_SETTINGS" >> "$SYNC_LOG"; }\n'
         'reverse_sync_file() { echo "${4}:file:$1" >> "$SYNC_LOG"; }\n'
         'reverse_sync_claude_settings() { echo "${4}:claude:$1" >> "$SYNC_LOG"; }\n'
@@ -829,9 +829,10 @@ def test_failed_destination_write_warns_once_per_carrier_per_session(
             )
             == 2
         )
-    assert stderr.count(
-        f"  [warn] could not persist {session.runtimes[2]} → {session.targets[2]}\n"
-    ) == 2
+    assert (
+        stderr.count(f"  [warn] could not persist {session.runtimes[2]} → {session.targets[2]}\n")
+        == 2
+    )
     assert stderr.count("settings copy failed\n") == 2
 
 
@@ -1065,7 +1066,7 @@ def test_failed_initial_capture_keeps_credential_ticks_and_retries_settings_at_s
         + f'OPENCODE_RUNTIME_SETTINGS="{session.runtimes[2]}"\n'
         + f'OPENCODE_RUNTIME_ROOT="{session.runtimes[2].parent}"\n'
         + f'WORKFLOW_PUBLISHER="{session.env["WORKFLOW_PUBLISHER"]}"\n'
-        + 'typeset -a opencode_protected_paths\n'
+        + "typeset -a opencode_protected_paths\n"
         + _shutdown_section()
     )
     session.start(entrypoint)
@@ -1221,21 +1222,22 @@ def test_stop_does_not_signal_a_pid_outside_shell_jobs(sessions) -> None:
         _dispose(sibling)
 
 
-
 def test_inflight_stop_has_no_stale_interval_pid_to_signal(sessions) -> None:
     session = sessions()
     script = session.root / "record-kill.zsh"
     signalled = session.root / "interval-signals"
     injection = (
-        '    kill() {\n'
+        "    kill() {\n"
         f'        echo "$*" >> "{signalled}"\n'
         # Intercept every stale interval signal; never deliver it, even in a mutant.
-        '        return 0\n'
-        '    }\n'
+        "        return 0\n"
+        "    }\n"
     )
-    script.write_text(ENTRYPOINT.read_text().replace(
-        '_session_checkpoint_loop() {\n', '_session_checkpoint_loop() {\n' + injection
-    ))
+    script.write_text(
+        ENTRYPOINT.read_text().replace(
+            "_session_checkpoint_loop() {\n", "_session_checkpoint_loop() {\n" + injection
+        )
+    )
     session.start(script, observe_join=True)
     _wait_for(lambda: bool(session.sleepers()), "no interval sleeper")
     sleeper = session.sleepers()[0]
@@ -1256,20 +1258,24 @@ def test_parent_traps_are_installed_before_worker_start(sessions) -> None:
     session = sessions()
     script = session.root / "trap-readiness.zsh"
     wrapper = (
-        'functions[_test_real_start]=$functions[start_session_checkpointer]\n'
-        'start_session_checkpointer() {\n'
-        '    kill -TERM $$\n'
-        '    _test_real_start\n'
-        '}\n'
+        "functions[_test_real_start]=$functions[start_session_checkpointer]\n"
+        "start_session_checkpointer() {\n"
+        "    kill -TERM $$\n"
+        "    _test_real_start\n"
+        "}\n"
     )
     text = ENTRYPOINT.read_text()
-    anchor = '    exit $((128 + $1))\n}\n'
+    anchor = "    exit $((128 + $1))\n}\n"
     assert anchor in text
     script.write_text(text.replace(anchor, anchor + wrapper, 1))
     result = subprocess.run(
-        ["/bin/zsh", str(script), "-c", "true"], env=session.env,
-        stdin=subprocess.DEVNULL, capture_output=True, start_new_session=True,
-        timeout=5, check=False,
+        ["/bin/zsh", str(script), "-c", "true"],
+        env=session.env,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        start_new_session=True,
+        timeout=5,
+        check=False,
     )
     assert result.returncode == 143, "startup signal missed the installed parent trap"
     assert result.stdout == b""
@@ -1764,10 +1770,10 @@ def test_partial_initial_snapshot_failure_keeps_credential_ticks_and_degrades_se
         f"m = runpy.run_path({str(ROOT / 'src/djinn_in_a_box/core/workflow_publisher.py')!r})\n"
         f"flag = Path({str(flag)!r})\n"
         'if sys.argv[1:3] == ["personal-carrier", "snapshot"] and flag.exists():\n'
-        '    def fail_cli(*args, **kwargs):\n'
+        "    def fail_cli(*args, **kwargs):\n"
         '        if args[1] == "cli.json":\n'
         '            flag.unlink(); raise OSError("injected capture write failure")\n'
-        '        return original(*args, **kwargs)\n'
+        "        return original(*args, **kwargs)\n"
         '    original = m["main"].__globals__["_replace_at"]\n'
         '    m["main"].__globals__["_replace_at"] = fail_cli\n'
         'raise SystemExit(m["main"]())\n'
@@ -1856,8 +1862,19 @@ def test_utf8_non_ascii_theme_round_trips(sessions):
 
 
 @pytest.mark.parametrize(
-    "fault", ("jq", "truncated", "malformed", "object", "string", "null", "number-element",
-              "null-element", "two-arrays", "empty-output"),
+    "fault",
+    (
+        "jq",
+        "truncated",
+        "malformed",
+        "object",
+        "string",
+        "null",
+        "number-element",
+        "null-element",
+        "two-arrays",
+        "empty-output",
+    ),
 )
 def test_protected_set_conversion_fails_closed_before_runtime_writers(sessions, fault):
     session = sessions()
@@ -1877,14 +1894,24 @@ def test_protected_set_conversion_fails_closed_before_runtime_writers(sessions, 
     publisher = session.env["WORKFLOW_PUBLISHER"]
     wrapper = session.root / "copy-result.py"
     bad_output = {
-        "truncated": '["opencode.json"', "malformed": "not JSON", "object": "{}",
-        "string": '"opencode.json"', "null": "null", "number-element": '["cli.json", 1]',
-        "null-element": "[null]", "two-arrays": "[] []", "empty-output": "",
+        "truncated": '["opencode.json"',
+        "malformed": "not JSON",
+        "object": "{}",
+        "string": '"opencode.json"',
+        "null": "null",
+        "number-element": '["cli.json", 1]',
+        "null-element": "[null]",
+        "two-arrays": "[] []",
+        "empty-output": "",
     }
     wrapper.write_text(
         "import runpy, sys\nfrom pathlib import Path\n"
-        + (f'if sys.argv[1:3] == ["personal-carrier", "copy"]:\n'
-           f'    print({bad_output.get(fault, "")!r}); sys.exit(0)\n' if fault != "jq" else "")
+        + (
+            f'if sys.argv[1:3] == ["personal-carrier", "copy"]:\n'
+            f"    print({bad_output.get(fault, '')!r}); sys.exit(0)\n"
+            if fault != "jq"
+            else ""
+        )
         + f'if sys.argv[1:2] != ["personal-carrier"]: Path({str(markers[1])!r}).touch()\n'
         + f"runpy.run_path({publisher!r}, run_name='__main__')\n"
     )
@@ -1893,7 +1920,8 @@ def test_protected_set_conversion_fails_closed_before_runtime_writers(sessions, 
         jq = shutil.which("jq")
         assert jq
         session._executable(
-            "jq", "#!/usr/bin/python3\nimport os, sys\n"
+            "jq",
+            "#!/usr/bin/python3\nimport os, sys\n"
             'if sys.argv[1:2] == ["-j"]:\n'
             '    print("injected protected-set conversion failure", file=sys.stderr); sys.exit(5)\n'
             f"os.execv({jq!r}, [{jq!r}] + sys.argv[1:])\n",

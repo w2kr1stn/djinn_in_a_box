@@ -42,19 +42,17 @@ def test_companion_launcher_waits_for_and_consumes_firewall_marker(tmp_path):
     stub = tmp_path / "dockerd-entrypoint-stub"
     stub.write_text(
         "#!/bin/sh\n"
-        "if [ -e \"$MARKER_PATH\" ]; then printf 'present\\n' > \"$ARG_RECORD\"; "
+        'if [ -e "$MARKER_PATH" ]; then printf \'present\\n\' > "$ARG_RECORD"; '
         "else printf 'absent\\n' > \"$ARG_RECORD\"; fi\n"
-        "printf '%s\\n' \"$@\" >> \"$ARG_RECORD\"\n"
+        'printf \'%s\\n\' "$@" >> "$ARG_RECORD"\n'
     )
     stub.chmod(0o755)
 
     entrypoint = service["entrypoint"]
-    launcher = entrypoint[2].replace("$$", "$").replace(
-        "/home/rootless", shlex.quote(str(rootless))
+    launcher = (
+        entrypoint[2].replace("$$", "$").replace("/home/rootless", shlex.quote(str(rootless)))
     )
-    launcher = launcher.replace(
-        "/usr/local/bin/dockerd-entrypoint.sh", shlex.quote(str(stub))
-    )
+    launcher = launcher.replace("/usr/local/bin/dockerd-entrypoint.sh", shlex.quote(str(stub)))
     command = [arg.replace("/home/rootless", str(rootless)) for arg in service["command"]]
     argv = [*entrypoint[:2], launcher, *entrypoint[3:], *command]
 
@@ -185,16 +183,20 @@ def test_creators_share_only_resolved_workspace(tmp_path, monkeypatch, creator, 
         code_dir=tmp_path / "code",
         mounts={
             "bind": {
-                "source": str(tmp_path / "declared"), "target": "/declared",
+                "source": str(tmp_path / "declared"),
+                "target": "/declared",
                 **({"read_only": read_only} if read_only is not None else {}),
             },
             "data": {"volume": True, "target": "/data", "backup": "cache"},
             "nested-bind": {
                 "source": str(tmp_path / "declared"),
-                "target": f"{outer}/bind", "read_only": True,
+                "target": f"{outer}/bind",
+                "read_only": True,
             },
             "nested-volume": {
-                "volume": True, "target": f"{outer}/data", "backup": "none",
+                "volume": True,
+                "target": f"{outer}/data",
+                "backup": "none",
             },
         },
     )
@@ -279,8 +281,10 @@ def test_caller_egress_override_refused_before_generation(tmp_path, monkeypatch,
     monkeypatch.setattr(docker, "git_runtime", lambda *args: pytest.fail("allocated generation"))
     with pytest.raises(DeclarationSpecificationError, match="DJINN_EGRESS_ALLOW.*reserved"):
         docker.compose_run(
-            AppConfig(code_dir=tmp_path), docker.ContainerOptions(),
-            env={"DJINN_EGRESS_ALLOW": value}, interactive=False,
+            AppConfig(code_dir=tmp_path),
+            docker.ContainerOptions(),
+            env={"DJINN_EGRESS_ALLOW": value},
+            interactive=False,
         )
 
 
@@ -365,16 +369,27 @@ def test_companion_stop_subprocess_outlasts_grace(fake_owner, evidence, monkeypa
     actual, manifest = evidence
     generation = actual["Config"]["Labels"][host_runtime.GENERATION_LABEL]
     project = actual["Config"]["Labels"]["com.docker.compose.project"]
-    owner = GitRuntime(root, generation, docker_path=str(binary), project=project,
-                       owns_generation=True)
+    owner = GitRuntime(
+        root, generation, docker_path=str(binary), project=project, owns_generation=True
+    )
     owner.resources["agent-docker"] = {
-        "id": actual["Id"], "service": "agent-docker", "project": project,
+        "id": actual["Id"],
+        "service": "agent-docker",
+        "project": project,
     }
     state = {
-        "generation": generation, "container_name": "djinn", "dev_id": "djinn",
-        "resources": owner.resources, "volumes": [], "agent_docker": manifest,
-        "keys": [], "git_enabled": False, "agent_pid": -1,
-        "observer_pid": -1, "observer_token": "", "creator_pid": os.getpid(),
+        "generation": generation,
+        "container_name": "djinn",
+        "dev_id": "djinn",
+        "resources": owner.resources,
+        "volumes": [],
+        "agent_docker": manifest,
+        "keys": [],
+        "git_enabled": False,
+        "agent_pid": -1,
+        "observer_pid": -1,
+        "observer_token": "",
+        "creator_pid": os.getpid(),
         "creator_token": host_runtime.process_token(os.getpid()),
     }
     host_runtime.save_state(root, state)
@@ -398,6 +413,7 @@ def test_companion_stop_subprocess_outlasts_grace(fake_owner, evidence, monkeypa
 
     monkeypatch.setattr(subprocess, "run", run)
     if path in {"observer", "resume-failure"}:
+
         class Transitions:
             tick = 0
 
@@ -415,6 +431,7 @@ def test_companion_stop_subprocess_outlasts_grace(fake_owner, evidence, monkeypa
         monkeypatch.setattr(host_runtime.signal, "signal", lambda *args: None)
         (root / "loaded").touch()
         if path == "resume-failure":
+
             def failed_resume(*args):
                 raise RuntimeError("restart readiness failed")
 
@@ -422,7 +439,9 @@ def test_companion_stop_subprocess_outlasts_grace(fake_owner, evidence, monkeypa
         # Issue #199: the resume failure is the deliberate fail-closed end; observe returns
         # after stopping dev instead of raising the resume error.
         host_runtime.observe(
-            root, host_runtime.acquire_creation_lock(root), str(binary),
+            root,
+            host_runtime.acquire_creation_lock(root),
+            str(binary),
             host_runtime.post_mortem.records_root(create=False),
         )
     elif path == "clean":
@@ -435,9 +454,12 @@ def test_companion_stop_subprocess_outlasts_grace(fake_owner, evidence, monkeypa
         initializer["Image"] = manifest["dev_image_id"]
         initializer["HostConfig"]["NetworkMode"] = "container:" + actual["Id"]
         initializer["Mounts"][0]["Name"] = manifest["endpoint_volume"]
-        initializer["Config"]["Labels"].update({
-            host_runtime.GENERATION_LABEL: generation, "com.docker.compose.project": project,
-        })
+        initializer["Config"]["Labels"].update(
+            {
+                host_runtime.GENERATION_LABEL: generation,
+                "com.docker.compose.project": project,
+            }
+        )
 
         def captured(argv, **kwargs):
             if argv[1] == "create":
@@ -537,27 +559,42 @@ def test_preparation_fails_closed_and_cleans_partial_resources(
             del check[key]
         else:
             check[key] = value
-    declared = AppConfig(code_dir=tmp_path, mounts={
-        "ro": {"source": str(tmp_path), "target": "/declared-ro", "read_only": True},
-    })
+    declared = AppConfig(
+        code_dir=tmp_path,
+        mounts={
+            "ro": {"source": str(tmp_path), "target": "/declared-ro", "read_only": True},
+        },
+    )
     declarations = docker.resolve_declared_entries(
-        declared, docker.ContainerOptions(), runtime_targets=[], caller_env=None,
+        declared,
+        docker.ContainerOptions(),
+        runtime_targets=[],
+        caller_env=None,
     )
     declarations.require_valid()
     declared_fragment = declarations.compose_fragment()
     docker._prepare_workspace(
-        declared, docker.ContainerOptions(docker_mode=docker.DockerMode.AGENT),
-        declarations, (), declared_fragment,
+        declared,
+        docker.ContainerOptions(docker_mode=docker.DockerMode.AGENT),
+        declarations,
+        (),
+        declared_fragment,
     )
     ro = next(
-        row for row in declared_fragment["services"]["agent-docker"]["volumes"]
+        row
+        for row in declared_fragment["services"]["agent-docker"]["volumes"]
         if row["target"] == "/declared-ro"
     )
     resolved["services"]["agent-docker"]["volumes"].append(ro)
-    actual["Mounts"].append({
-        "Type": "bind", "Source": str(tmp_path), "Destination": "/declared-ro",
-        "RW": False, "Propagation": "rprivate",
-    })
+    actual["Mounts"].append(
+        {
+            "Type": "bind",
+            "Source": str(tmp_path),
+            "Destination": "/declared-ro",
+            "RW": False,
+            "Propagation": "rprivate",
+        }
+    )
     generation = actual["Config"]["Labels"][host_runtime.GENERATION_LABEL]
     if failure == "literal-dollar":
         binding = next(
@@ -656,7 +693,9 @@ def test_preparation_fails_closed_and_cleans_partial_resources(
             stderr=(
                 "Error response from daemon: failed to create task for container: "
                 "failed to create shim task: OCI runtime create failed"
-            ) if failure == "partial" else "",
+            )
+            if failure == "partial"
+            else "",
         )
 
     def command(binary, *args, **kwargs):
@@ -715,8 +754,14 @@ def test_preparation_fails_closed_and_cleans_partial_resources(
         assert list(inventory) == [actual["Id"]]
     else:
         assert inventory == {}
-    if failure in ("observer", "image", "existing", "cache-driver", "endpoint-options",
-                   *HEALTHCHECK_DRIFT):
+    if failure in (
+        "observer",
+        "image",
+        "existing",
+        "cache-driver",
+        "endpoint-options",
+        *HEALTHCHECK_DRIFT,
+    ):
         assert not created
     assert not (root / "state.json").exists()
 

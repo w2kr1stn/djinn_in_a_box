@@ -216,13 +216,18 @@ def reconcile(helper: dict[str, Any], *, wait: float | None = None) -> None:
                 if row.get("event") == "expiry" and row.get("generation") == gen:
                     recorded = True
                     break
-            if not recorded and journal(
-                "expiry", wait=wait,
-                generation=gen,
-                deadline=event.get("deadline"),
-                helper_time=event.get("time"),
-                state_error=event.get("state_error"),
-            ) is False:
+            if (
+                not recorded
+                and journal(
+                    "expiry",
+                    wait=wait,
+                    generation=gen,
+                    deadline=event.get("deadline"),
+                    helper_time=event.get("time"),
+                    state_error=event.get("state_error"),
+                )
+                is False
+            ):
                 return
             temporary = root / "observed-expiry.tmp"
             temporary.write_text(json.dumps([*seen[-99:], gen]))
@@ -660,8 +665,11 @@ def teardown_markers(*, root: Path | None = None) -> Iterator[None]:
         for identity, started_at in pending:
             with contextlib.suppress(Exception):
                 post_mortem.mark_terminated(
-                    DOCKER_EXECUTABLE, identity, started_at,
-                    blocking=False, root=root,
+                    DOCKER_EXECUTABLE,
+                    identity,
+                    started_at,
+                    blocking=False,
+                    root=root,
                 )
 
 
@@ -672,7 +680,10 @@ def _helper_marker(identity: str, started_at: str) -> None:
     else:
         with contextlib.suppress(Exception):
             post_mortem.mark_terminated(
-                DOCKER_EXECUTABLE, identity, started_at, blocking=False,
+                DOCKER_EXECUTABLE,
+                identity,
+                started_at,
+                blocking=False,
             )
 
 
@@ -702,14 +713,18 @@ def _record_stopped_helper(helper: dict[str, Any]) -> None:
     if not expired:
         with contextlib.suppress(Exception):
             post_mortem.record(
-                "hostctl-helper", docker_path=DOCKER_EXECUTABLE,
+                "hostctl-helper",
+                docker_path=DOCKER_EXECUTABLE,
                 candidates=[post_mortem.Candidate(str(helper["Id"]), True, str(helper["Id"]))],
                 hostctl_generation=generation(helper),
             )
 
 
 def stop_and_verify(
-    identity: str, gen: str, *, strict: bool,
+    identity: str,
+    gen: str,
+    *,
+    strict: bool,
 ) -> dict[str, Any] | None:
     """Stop an inspected ID; None means it disappeared or was replaced after the stop."""
     try:
@@ -719,9 +734,7 @@ def stop_and_verify(
             raise
         # A timed-out stop may have taken effect. Only a verified outcome closes it.
         current = inspect_helper()
-        if (
-            current is None or current["Id"] != identity or generation(current) != gen
-        ):
+        if current is None or current["Id"] != identity or generation(current) != gen:
             return None
         if current["State"]["Running"]:
             raise

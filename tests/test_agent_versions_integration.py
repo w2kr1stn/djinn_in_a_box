@@ -17,7 +17,11 @@ from djinn_in_a_box.core import agent_versions, assistant, docker, paths
 
 @pytest.mark.parametrize("agent", ["claude", "codex", "opencode"])
 def test_update_clean_checkout_and_versions_reach_both_builders(
-    request, tmp_path, mock_app_config, monkeypatch, agent,
+    request,
+    tmp_path,
+    mock_app_config,
+    monkeypatch,
+    agent,
 ):
     project, env, calls = request.getfixturevalue("script_env")
     context = project / "assistant"
@@ -30,17 +34,44 @@ def test_update_clean_checkout_and_versions_reach_both_builders(
     for name in ("docker-compose.yml", "docker-compose.desktop.yml"):
         (project / name).write_bytes((ROOT / name).read_bytes())
     git_env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
-    for argv in (["git", "init", "-q"], ["git", "add", "."],
-                 ["git", "-c", "user.name=Test Operator", "-c", "user.email=test@example.com",
-                  "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false",
-                  "commit", "-qm", "baseline"]):
-        subprocess.run(argv, cwd=project, env=git_env, stdin=subprocess.DEVNULL,
-                       capture_output=True, timeout=10, check=True)
+    for argv in (
+        ["git", "init", "-q"],
+        ["git", "add", "."],
+        [
+            "git",
+            "-c",
+            "user.name=Test Operator",
+            "-c",
+            "user.email=test@example.com",
+            "-c",
+            "core.hooksPath=/dev/null",
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "-qm",
+            "baseline",
+        ],
+    ):
+        subprocess.run(
+            argv,
+            cwd=project,
+            env=git_env,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            timeout=10,
+            check=True,
+        )
 
     def git_status():
         return subprocess.run(
-            ["git", "status", "--porcelain", "--untracked-files=all"], cwd=project, env=git_env,
-            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10, check=True,
+            ["git", "status", "--porcelain", "--untracked-files=all"],
+            cwd=project,
+            env=git_env,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=True,
         ).stdout
 
     assert git_status() == ""
@@ -64,14 +95,16 @@ def test_update_clean_checkout_and_versions_reach_both_builders(
     assert snapshot(project) == before
     assert len(calls.read_text().splitlines()) == 3
     assert set(calls.read_text().splitlines()) == {
-        "view @anthropic-ai/claude-code version", "view @openai/codex version",
+        "view @anthropic-ai/claude-code version",
+        "view @openai/codex version",
         "view @opencode/cli version",
     }
     monkeypatch.setattr(container, "load_config", lambda: mock_app_config)
     for name in ("preflight", "_sync_build_files", "_pull_agent_docker_image_if_missing"):
         monkeypatch.setattr(container, name, MagicMock())
-    monkeypatch.setattr(container.hostctl, "build_supervisor",
-                        lambda **kwargs: docker.RunResult(returncode=0))
+    monkeypatch.setattr(
+        container.hostctl, "build_supervisor", lambda **kwargs: docker.RunResult(returncode=0)
+    )
     monkeypatch.setattr(container.hostctl, "install_supervisor", MagicMock())
     monkeypatch.delenv("DJINN_BUILD_PROGRESS", raising=False)
     fake = Docker()
@@ -91,10 +124,15 @@ def test_update_clean_checkout_and_versions_reach_both_builders(
     bake, kwargs = fake.calls[0]
     assert kwargs["cwd"] == project
     assert kwargs["stdin"] is subprocess.DEVNULL
-    assert bake[bake.index("--set"):] == [
-        "--set", "dev.args.CLAUDE_CODE_VERSION=2.1.300",
-        "--set", "dev.args.CODEX_VERSION=0.161.0",
-        "--set", "dev.args.OPENCODE_VERSION=2.0.25", "dev", "dbus-helper",
+    assert bake[bake.index("--set") :] == [
+        "--set",
+        "dev.args.CLAUDE_CODE_VERSION=2.1.300",
+        "--set",
+        "dev.args.CODEX_VERSION=0.161.0",
+        "--set",
+        "dev.args.OPENCODE_VERSION=2.0.25",
+        "dev",
+        "dbus-helper",
     ]
     image = assistant.ensure_image(project, agent, "linux/amd64", "default")
     build = next(argv for argv, _ in fake.calls if argv[1:3] == ["buildx", "build"])

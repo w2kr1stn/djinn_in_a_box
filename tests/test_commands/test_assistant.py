@@ -42,8 +42,6 @@ def test_old_audit_tail_and_invalid_agent_are_usage_errors(monkeypatch):
     assert calls == []
 
 
-
-
 @pytest.mark.parametrize("agent", ("claude", "codex", "opencode"))
 def test_assistant_config_roundtrip_and_public_show(tmp_path, monkeypatch, agent):
     path = tmp_path / "config.toml"

@@ -181,13 +181,21 @@ def pure(m, **kwargs):
 
 def readonly_workspace(m):
     observed = next(mount for mount in m.dev["Mounts"] if mount["Type"] == "bind")
-    config = AppConfig(code_dir=m.ground.paths["bus"], mounts={
-        "ro": {
-            "source": observed["Source"], "target": observed["Destination"], "read_only": True,
+    config = AppConfig(
+        code_dir=m.ground.paths["bus"],
+        mounts={
+            "ro": {
+                "source": observed["Source"],
+                "target": observed["Destination"],
+                "read_only": True,
+            },
         },
-    })
+    )
     declarations = docker.resolve_declared_entries(
-        config, docker.ContainerOptions(), runtime_targets=[], caller_env=None,
+        config,
+        docker.ContainerOptions(),
+        runtime_targets=[],
+        caller_env=None,
     )
     declarations.require_valid()
     row = declarations.compose_fragment()["services"]["dev"]["volumes"][0]
@@ -510,9 +518,12 @@ def test_planned_delivery_keeps_workspace_backing(managed):
         },
     }
     planned = docker.planned_dev_inspection(delivery)
-    assert next(
-        mount for mount in planned["Mounts"] if mount["Destination"] == observed["Destination"]
-    )["RW"] is False
+    assert (
+        next(
+            mount for mount in planned["Mounts"] if mount["Destination"] == observed["Destination"]
+        )["RW"]
+        is False
+    )
     checked = host_sealing.assess(planned, planned_generation=m.state["generation"])
     assert checked.state == "sealed" and checked.agent, checked
     assert checked.agent == host_sealing.assess(m.dev).agent

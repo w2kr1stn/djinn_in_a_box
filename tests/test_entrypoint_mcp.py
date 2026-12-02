@@ -68,8 +68,7 @@ def run_register(
         [
             zsh,
             "-c",
-            "set -euo pipefail; "
-            f"source {shlex.quote(str(SCRIPT))}; register_mcp_servers",
+            f"set -euo pipefail; source {shlex.quote(str(SCRIPT))}; register_mcp_servers",
         ],
         check=False,
         capture_output=True,
@@ -142,15 +141,12 @@ def test_registers_each_canonical_server_individually(tmp_path: Path) -> None:
     assert "[ok] remote-http (streamable-http)" in result.stderr
     assert "[ok] local-http (streamable-http)" in result.stderr
     assert "[off] local-sse (disabled)" in result.stderr
-    assert (
-        "Skipping invalid server name: local-sse\nremote-http\nlocal-http"
-        not in result.stderr
-    )
+    assert "Skipping invalid server name: local-sse\nremote-http\nlocal-http" not in result.stderr
     assert "Summary: 2 registered, 1 disabled, 0 skipped" in result.stderr
 
     codex_config = tmp_path / ".codex" / "config.toml"
     content = codex_config.read_text(encoding="utf-8")
-    assert '[mcp_servers.remote-http]' in content
+    assert "[mcp_servers.remote-http]" in content
     assert 'url = "http://remote.example:8847/mcp"' in content
     assert "enabled = true" in content
     assert "[mcp_servers.local-http]" in content
@@ -266,8 +262,7 @@ exit 64
     assert "  | Removed MCP server local-http" in result.stderr
     assert f"  | File modified: {tmp_path}/.claude.json" in result.stderr
     assert (
-        "  | Added HTTP MCP server local-http with URL: "
-        "http://mcp.example:8847/mcp"
+        "  | Added HTTP MCP server local-http with URL: http://mcp.example:8847/mcp"
     ) in result.stderr
     assert "\nRemoved MCP server local-http" not in result.stderr
     assert "\nFile modified:" not in result.stderr
@@ -303,22 +298,48 @@ def test_opencode_mcp_uses_v2_carrier_and_preserves_provider(tmp_path: Path) -> 
     personal = {"providers": {"local": {"settings": {"baseURL": "http://model.example/v1"}}}}
     carrier = tmp_path / "carrier"
     carrier.mkdir()
-    (carrier / "opencode.json").write_text(json.dumps({**personal, "mcp": {"servers": {
-        "off": {"type": "remote", "url": "http://off.example/mcp"},
-        "sse": {"type": "remote", "url": "http://old.example/mcp"},
-        "personal": {"type": "remote", "url": "http://personal.example/mcp"},
-    }}}))
+    (carrier / "opencode.json").write_text(
+        json.dumps(
+            {
+                **personal,
+                "mcp": {
+                    "servers": {
+                        "off": {"type": "remote", "url": "http://off.example/mcp"},
+                        "sse": {"type": "remote", "url": "http://old.example/mcp"},
+                        "personal": {"type": "remote", "url": "http://personal.example/mcp"},
+                    }
+                },
+            }
+        )
+    )
     copied = subprocess.run(
-        ["python3", str(ROOT / "src/djinn_in_a_box/core/workflow_publisher.py"),
-         "personal-carrier", "copy", "--carrier", str(carrier), "--runtime", str(root)],
-        capture_output=True, text=True, check=False,
+        [
+            "python3",
+            str(ROOT / "src/djinn_in_a_box/core/workflow_publisher.py"),
+            "personal-carrier",
+            "copy",
+            "--carrier",
+            str(carrier),
+            "--runtime",
+            str(root),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
     )
     assert copied.returncode == 0, copied.stderr
-    result = run_register(tmp_path, {
-        "remote": {"transport": "streamable-http", "url": "http://mcp.example/mcp"},
-        "off": {"transport": "streamable-http", "url": "http://off.example/mcp", "enabled": False},
-        "sse": {"transport": "sse", "url": "http://sse.example/sse"},
-    })
+    result = run_register(
+        tmp_path,
+        {
+            "remote": {"transport": "streamable-http", "url": "http://mcp.example/mcp"},
+            "off": {
+                "transport": "streamable-http",
+                "url": "http://off.example/mcp",
+                "enabled": False,
+            },
+            "sse": {"transport": "sse", "url": "http://sse.example/sse"},
+        },
+    )
     assert result.returncode == 0, result.stderr
     output = json.loads(config.read_text())
     assert output["providers"] == personal["providers"]

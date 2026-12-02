@@ -18,7 +18,10 @@ class ConfigNotFoundError(FileNotFoundError):
 
 class ConfigValidationError(ValueError):
     def __init__(
-        self, message: str, *, declarations: DeclarationSet | None = None,
+        self,
+        message: str,
+        *,
+        declarations: DeclarationSet | None = None,
         reservation_config: AppConfig | None = None,
     ) -> None:
         super().__init__(message)

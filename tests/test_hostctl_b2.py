@@ -182,6 +182,7 @@ def test_readiness_journal_before_admission(tmp_path, monkeypatch):
     monkeypatch.setattr(host_runtime, "runtime_root", lambda: tmp_path)
     monkeypatch.setattr(host_runtime, "read_state", lambda root: None)
     monkeypatch.setattr(hostctl, "save_private", lambda *a: calls.append("snapshot"))
+
     def journal(*args, **kwargs):
         assert "wait" not in kwargs
         calls.append("journal")

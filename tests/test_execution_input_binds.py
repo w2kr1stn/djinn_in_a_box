@@ -421,12 +421,15 @@ def test_doctor_fail_closed(creation_context, execution_ground, monkeypatch, sit
     )
 
 
-@pytest.mark.parametrize(("creator", "mode"), [
-    (creator, mode)
-    for creator in ("interactive", "headless", "detached")
-    for mode in (docker.DockerMode.NONE, docker.DockerMode.AGENT)
-    if creator != "headless" or mode is not docker.DockerMode.AGENT
-])
+@pytest.mark.parametrize(
+    ("creator", "mode"),
+    [
+        (creator, mode)
+        for creator in ("interactive", "headless", "detached")
+        for mode in (docker.DockerMode.NONE, docker.DockerMode.AGENT)
+        if creator != "headless" or mode is not docker.DockerMode.AGENT
+    ],
+)
 @pytest.mark.parametrize("channel", ["declaration", "mount", "here"])
 def test_execution_refusal_precedes_creation(
     creation_context,
@@ -655,8 +658,14 @@ def real_inventory(tmp_path, monkeypatch):
 @pytest.mark.parametrize(
     "problem",
     [
-        "relative-path", "non-object", "plugin-null", "plugin-relative", "plugin-string",
-        "plugin-object", "plugin-object-keys", "plugin-number",
+        "relative-path",
+        "non-object",
+        "plugin-null",
+        "plugin-relative",
+        "plugin-string",
+        "plugin-object",
+        "plugin-object-keys",
+        "plugin-number",
     ],
 )
 @pytest.mark.parametrize("channel", ["declaration", "invocation"])
@@ -747,9 +756,13 @@ def test_inaccessible_execution_input(inspection_inventory, monkeypatch, input_k
         cause = f"cannot be checked against host execution inputs ({failure.value})"
         read_only = mode == "ro"
         if channel in ("declaration", "doctor"):
-            mounts = {} if mode == "empty" else {
-                "review": {"source": str(source), "target": "/review", "read_only": read_only}
-            }
+            mounts = (
+                {}
+                if mode == "empty"
+                else {
+                    "review": {"source": str(source), "target": "/review", "read_only": read_only}
+                }
+            )
             config = AppConfig(code_dir=source, mounts=mounts)
             if channel == "doctor":
                 rows = doctor.declaration_checks(config)

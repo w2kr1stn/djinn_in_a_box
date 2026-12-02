@@ -45,7 +45,8 @@ def _ready_session_workflow(
 
     # These older doctor tests isolate other rows; runtime behavior has its own fake-Docker tests.
     monkeypatch.setattr(
-        doctor_mod, "_opencode_runtime_check",
+        doctor_mod,
+        "_opencode_runtime_check",
         lambda config, *, daemon: doctor_mod.Check(
             "OpenCode runtime", doctor_mod.Status.WARN, "check unavailable"
         ),
@@ -154,8 +155,9 @@ def test_doctor_fix_invalid_zone_roots_fails_cleanly_and_continues_repairs(
     code = tmp_path / "code"
     code.mkdir()
     root = tmp_path / "config"
-    config = AppConfig(code_dir=code, config_root=root,
-                       shared_root=root if layout == "equal" else root / "shared")
+    config = AppConfig(
+        code_dir=code, config_root=root, shared_root=root if layout == "equal" else root / "shared"
+    )
     monkeypatch.delenv("DJINN_CONFIG_ROOT", raising=False)
     monkeypatch.setattr("djinn_in_a_box.config.loader.load_config", lambda: config)
     monkeypatch.setattr(doctor_mod, "run_checks", MagicMock(return_value=[]))
@@ -579,7 +581,11 @@ def test_session_create_refuses_roots_and_existing_project_link(
 @pytest.mark.parametrize("kind", ["link", "file"])
 @pytest.mark.parametrize("timing", ["before-pin", "after-pin"])
 def test_permission_repair_substitution_fails_cleanly_and_doctor_continues(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, command: str, kind: str, timing: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    command: str,
+    kind: str,
+    timing: str,
 ) -> None:
     config = _repair_setup(tmp_path, monkeypatch)
     victim = docker.resolve_zone_roots(config).shared_root / "codex/sessions"
@@ -624,8 +630,7 @@ def test_permission_repair_substitution_fails_cleanly_and_doctor_continues(
         nonlocal denied
         parent = kwargs.get("dir_fd")
         candidate = (
-            Path(name) if parent is None
-            else Path(os.readlink(f"/proc/self/fd/{parent}")) / name
+            Path(name) if parent is None else Path(os.readlink(f"/proc/self/fd/{parent}")) / name
         )
         is_pin = candidate == victim and flags & os.O_PATH
         if is_pin and timing == "before-pin":
@@ -929,12 +934,18 @@ def test_doctor_repair_finding_swapped_before_open_reports_failure(
 @pytest.mark.parametrize("command", ["init", "doctor"])
 @pytest.mark.parametrize("position", ["zone", "credential"])
 def test_provisioning_fchmod_failure_reports_full_path_and_writability_remedy(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, command: str, position: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    command: str,
+    position: str,
 ) -> None:
     config = _repair_setup(tmp_path, monkeypatch)
     monkeypatch.setattr(docker, "get_project_root", lambda: tmp_path / "project")
-    victim = (Path(f"{config.config_root}.local") / "claude" if position == "zone"
-              else config.config_root / "codex")
+    victim = (
+        Path(f"{config.config_root}.local") / "claude"
+        if position == "zone"
+        else config.config_root / "codex"
+    )
     real_fchmod = os.fchmod
     failure = PermissionError(errno.EPERM, "Operation not permitted")
     denied = False
@@ -973,7 +984,8 @@ def test_provisioning_fchmod_failure_reports_full_path_and_writability_remedy(
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root bypasses directory read permissions")
 def test_session_unreadable_workspace_error_names_full_path(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     workspace = tmp_path / ".djinn/sessions/testproj"
     workspace.mkdir(parents=True)

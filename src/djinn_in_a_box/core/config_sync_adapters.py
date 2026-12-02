@@ -354,9 +354,7 @@ def validate_rendered_workflow(
     path = OWNERSHIP_MATRIX[tool].instruction_path
     if path not in paths:
         issues.append(
-            _issue(
-                f"instructions:missing:{path}", "Rendered instruction form is missing.", path
-            )
+            _issue(f"instructions:missing:{path}", "Rendered instruction form is missing.", path)
         )
     seen: set[tuple[PurePosixPath, tuple[str, ...]]] = set()
     for item in fragments:
@@ -412,9 +410,7 @@ def fragment_is_owned(tool: ConfigSyncSource, path: PurePosixPath, keys: tuple[s
 
 
 def native_only_file_is_owned(tool: ConfigSyncSource, path: PurePosixPath) -> bool:
-    return path in {
-        item.script_path for item in OWNERSHIP_MATRIX[tool].native_only
-    }
+    return path in {item.script_path for item in OWNERSHIP_MATRIX[tool].native_only}
 
 
 def native_only_input_paths(tool: ConfigSyncSource) -> frozenset[PurePosixPath]:

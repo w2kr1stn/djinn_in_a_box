@@ -37,20 +37,24 @@ def refresh(case, monkeypatch, stderr):
     monkeypatch.setattr(session, "load_agents", lambda: {})
     monkeypatch.setattr(session, "load_config", lambda: case.config)
     manager = session.SessionManager("new")
-    monkeypatch.setattr(manager, "workflow_image_compatible",
-                        lambda target: WorkflowImageCompatibility.COMPATIBLE)
-    monkeypatch.setattr(session.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(
-        a[0], 13, "", stderr
-    ))
+    monkeypatch.setattr(
+        manager, "workflow_image_compatible", lambda target: WorkflowImageCompatibility.COMPATIBLE
+    )
+    monkeypatch.setattr(
+        session.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a[0], 13, "", stderr)
+    )
     return manager, manager.refresh_opencode_workflow(session.SessionTarget(container_id="fixture"))
 
 
-@pytest.mark.parametrize("prefix,field", [
-    (PUBLISHER_LOCK_ERROR_PREFIX, "root"),
-    (PUBLISHER_LOCK_ERROR_PREFIX, "error"),
-    (PUBLISHER_WRITE_ERROR_PREFIX, "destination"),
-    (PUBLISHER_WRITE_ERROR_PREFIX, "error"),
-])
+@pytest.mark.parametrize(
+    "prefix,field",
+    [
+        (PUBLISHER_LOCK_ERROR_PREFIX, "root"),
+        (PUBLISHER_LOCK_ERROR_PREFIX, "error"),
+        (PUBLISHER_WRITE_ERROR_PREFIX, "destination"),
+        (PUBLISHER_WRITE_ERROR_PREFIX, "error"),
+    ],
+)
 def test_operational_fields_are_literal_through_refresh_and_cli(
     discard_case, monkeypatch, prefix, field
 ):
@@ -66,14 +70,19 @@ def test_operational_fields_are_literal_through_refresh_and_cli(
     assert "[/error]\\x1b]0;forged\\x07\\nError: forged" in refreshed.stderr
 
     monkeypatch.setattr(session_command, "SessionManager", lambda *a, **k: manager)
-    monkeypatch.setattr(manager, "resolve_target",
-                        lambda: session.SessionTarget(container_id="fixture"))
+    monkeypatch.setattr(
+        manager, "resolve_target", lambda: session.SessionTarget(container_id="fixture")
+    )
     monkeypatch.setattr(session_command, "load_config", lambda: case.config)
     monkeypatch.setattr(session_command, "get_project_root", lambda: case.project)
-    monkeypatch.setattr(session_command, "prepare_config_workflow",
-                        lambda *a, **k: workflow.WorkflowPreparationResult(True))
-    result = CliRunner().invoke(app, ["session", "--project", "new", "--agent", "opencode",
-                                      "--create"])
+    monkeypatch.setattr(
+        session_command,
+        "prepare_config_workflow",
+        lambda *a, **k: workflow.WorkflowPreparationResult(True),
+    )
+    result = CliRunner().invoke(
+        app, ["session", "--project", "new", "--agent", "opencode", "--create"]
+    )
     assert result.exit_code == 1, (result.output, result.exception)
     assert "\x1b" not in result.output and "\nError: forged" not in result.output
     assert "[/error]\\x1b]0;forged\\x07\\nError: forged" in result.output
@@ -95,8 +104,9 @@ def test_cli_lock_diagnostic_names_failing_root(discard_case, monkeypatch, check
     finally:
         root.chmod(0o755)
     assert checked.returncode == 13, checked.stderr
-    line = next(line for line in checked.stderr.splitlines()
-                if line.startswith(PUBLISHER_LOCK_ERROR_PREFIX))
+    line = next(
+        line for line in checked.stderr.splitlines() if line.startswith(PUBLISHER_LOCK_ERROR_PREFIX)
+    )
     assert json.loads(line.removeprefix(PUBLISHER_LOCK_ERROR_PREFIX))["root"] == str(root)
     row = doctor_row(case.config, monkeypatch, checked)
     assert str(root) in row.detail and "Permission denied" in row.detail
@@ -128,15 +138,25 @@ def test_cli_target_flock_failure_keeps_target_root(
         return flock(fd, operation)
 
     monkeypatch.setattr(publisher.fcntl, "flock", fail)
-    argv = ["--view", str(case.project / "config/opencode"), "--canonical-root",
-            str(case.project / "config"), "--target", str(target), "--manifest",
-            str(target / RUNTIME_MANIFEST_NAME), "--profile", "opencode"]
+    argv = [
+        "--view",
+        str(case.project / "config/opencode"),
+        "--canonical-root",
+        str(case.project / "config"),
+        "--target",
+        str(target),
+        "--manifest",
+        str(target / RUNTIME_MANIFEST_NAME),
+        "--profile",
+        "opencode",
+    ]
     if check:
         argv.append("--check")
     assert publisher.main(argv) == 13
     stderr = capsys.readouterr().err
-    line = next(line for line in stderr.splitlines()
-                if line.startswith(PUBLISHER_LOCK_ERROR_PREFIX))
+    line = next(
+        line for line in stderr.splitlines() if line.startswith(PUBLISHER_LOCK_ERROR_PREFIX)
+    )
     payload = json.loads(line.removeprefix(PUBLISHER_LOCK_ERROR_PREFIX))
     assert payload["root"] == str(target) and payload["scope"] == "target"
 
@@ -167,9 +187,11 @@ def test_doctor_source_drift_keeps_unchecked_runtime_cause(discard_case, monkeyp
     problem = workflow.WorkflowPreparationProblem(
         "destination-invalid", f"Cannot inspect {case.runtime}", "Fix runtime readability."
     )
-    monkeypatch.setattr(doctor, "inspect_workflow_targets", lambda *a: (
-        workflow.WorkflowTargetInspection(target, problem=problem),
-    ))
+    monkeypatch.setattr(
+        doctor,
+        "inspect_workflow_targets",
+        lambda *a: (workflow.WorkflowTargetInspection(target, problem=problem),),
+    )
     row = doctor._config_workflow_check(case.config)
     assert problem.message in row.detail and problem.remedy in row.remedy
     assert "invalid-or-semantic" not in row.detail
@@ -181,21 +203,25 @@ def test_discard_skips_absent_runtime_and_syncs_canonical(discard_case, hostile_
     discard_tests.drift(case, runtime=False)
     shutil.rmtree(case.runtime)
     if hostile_path:
-        case.config = case.config.model_copy(update={
-            "config_root": case.tmp / "runtime [/error]\x1b[31m\nError: forged",
-        })
+        case.config = case.config.model_copy(
+            update={
+                "config_root": case.tmp / "runtime [/error]\x1b[31m\nError: forged",
+            }
+        )
         case.runtime = case.config.config_root / "codex"
     result = case.invoke()
     assert result.exit_code == 0, (result.output, result.exception)
     assert sync.audit_config_sync(case.project).clean
     assert not case.runtime.exists()
     label = escape_nonprintable(str(case.runtime))
-    assert f"Runtime codex ({label}) was not delivered because it does not exist yet" \
-        in result.output
+    assert (
+        f"Runtime codex ({label}) was not delivered because it does not exist yet" in result.output
+    )
     assert "\x1b" not in result.output and "\nError: forged" not in result.output
     assert "djinn start will provision it" in result.output
-    assert (discard_tests.backup_stamp(case) / "config/opencode/AGENTS.md").read_bytes() \
-        == b"canonical edit\n"
+    assert (
+        discard_tests.backup_stamp(case) / "config/opencode/AGENTS.md"
+    ).read_bytes() == b"canonical edit\n"
 
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="permission bits do not bind root")
@@ -286,8 +312,11 @@ def test_lazy_backup_directory_is_private_before_copy(discard_case):
     try:
         with pytest.raises(PermissionError, match="private directory"):
             publisher.backup_target_drift(
-                inspection.view, case.project / "config", case.runtime,
-                case.runtime / RUNTIME_MANIFEST_NAME, lambda: descriptor,
+                inspection.view,
+                case.project / "config",
+                case.runtime,
+                case.runtime / RUNTIME_MANIFEST_NAME,
+                lambda: descriptor,
             )
     finally:
         os.close(descriptor)
@@ -318,8 +347,9 @@ def test_discard_reloads_targets_under_lifecycle_guard(discard_case, monkeypatch
     assert result.exit_code == 0, (result.output, result.exception)
     assert (target.destination_root / "AGENTS.md").read_bytes() == b"original\n"
     assert (original.config_root / "codex/AGENTS.md").read_bytes() == b"runtime edit\n"
-    assert (discard_tests.backup_stamp(case) / "codex/AGENTS.md").read_bytes() \
-        == b"new runtime edit\n"
+    assert (
+        discard_tests.backup_stamp(case) / "codex/AGENTS.md"
+    ).read_bytes() == b"new runtime edit\n"
 
 
 def test_discard_readmits_backup_after_guard_config_change(discard_case, monkeypatch):
@@ -331,9 +361,11 @@ def test_discard_readmits_backup_after_guard_config_change(discard_case, monkeyp
     @contextmanager
     def change_config():
         with guard():
-            case.config = case.config.model_copy(update={
-                "code_dir": case.home / ".local/state/djinn/workflow-drift",
-            })
+            case.config = case.config.model_copy(
+                update={
+                    "code_dir": case.home / ".local/state/djinn/workflow-drift",
+                }
+            )
             yield
 
     monkeypatch.setattr(_lifecycle, "lifecycle_guard", change_config)

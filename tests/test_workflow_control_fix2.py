@@ -154,8 +154,11 @@ def test_discard_canonical_read_failure_after_backup_barrier_keeps_backups(
 @pytest.mark.parametrize("named", [True, False], ids=["filename", "bare-oserror"])
 def test_canonical_write_error_text_stays_unchanged(discard_case, named):
     root = discard_case.project / "config"
-    error = OSError(errno.ENOSPC, "No space left on device", "unrelated-write") if named \
+    error = (
+        OSError(errno.ENOSPC, "No space left on device", "unrelated-write")
+        if named
         else OSError("write unavailable")
+    )
     problem = sync._write_failure_audit("claude", root, error).problems[0]
     cause = "No space left on device" if named else "OSError"
     assert problem.message == f"Failed to publish the canonical workflow at {root}: {cause}"

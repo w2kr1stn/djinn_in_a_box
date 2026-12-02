@@ -126,10 +126,7 @@ def _render_plain(console: Console) -> None:
 def _trim_logo_lines() -> list[str]:
     lines: list[str] = list(BRAILLE_LOGO.splitlines())
     used_columns = [
-        index
-        for line in lines
-        for index, char in enumerate(line)
-        if char != _BRAILLE_BLANK
+        index for line in lines for index, char in enumerate(line) if char != _BRAILLE_BLANK
     ]
     if not used_columns:
         return lines

@@ -605,7 +605,8 @@ def test_main_gates_logged_in_phase(cli, monkeypatch, capsys, passed, offline):
     if not offline:
         expected.append(
             "PASS logged-in phase"
-            if passed else "FAIL logged-in phase skipped: credential-free checks failed"
+            if passed
+            else "FAIL logged-in phase skipped: credential-free checks failed"
         )
     assert capsys.readouterr().out.splitlines() == expected
 
@@ -792,7 +793,8 @@ def test_absent_history_passes(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "flag", [os.O_RDONLY, os.O_NOFOLLOW, os.O_NONBLOCK, os.O_CLOEXEC],
+    "flag",
+    [os.O_RDONLY, os.O_NOFOLLOW, os.O_NONBLOCK, os.O_CLOEXEC],
     ids=["readonly", "nofollow", "nonblock", "cloexec"],
 )
 def test_history_open_flags(tmp_path, monkeypatch, flag):

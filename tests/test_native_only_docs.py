@@ -23,11 +23,7 @@ def _tool_table(section: str, heading: str) -> list[list[str]]:
     match = re.search(rf"^#### {re.escape(heading)}\s*$", section, re.MULTILINE)
     assert match is not None, f"Missing table for {heading}"
     following_heading = re.search(r"^#{2,4} ", section[match.end() :], re.MULTILINE)
-    end = (
-        match.end() + following_heading.start()
-        if following_heading is not None
-        else len(section)
-    )
+    end = match.end() + following_heading.start() if following_heading is not None else len(section)
     table_lines = [
         line.strip()
         for line in section[match.end() : end].splitlines()
@@ -41,9 +37,7 @@ def _tool_table(section: str, heading: str) -> list[list[str]]:
 def test_native_only_workflow_tables_match_spec_matrix() -> None:
     implementation = Path(__file__).resolve().parents[1] / "IMPLEMENTATION.md"
     markdown = implementation.read_text(encoding="utf-8")
-    section_match = re.search(
-        r"^### Native-only workflow artifacts\s*$", markdown, re.MULTILINE
-    )
+    section_match = re.search(r"^### Native-only workflow artifacts\s*$", markdown, re.MULTILINE)
     assert section_match is not None
     following_heading = re.search(r"^## ", markdown[section_match.end() :], re.MULTILINE)
     section_end = (

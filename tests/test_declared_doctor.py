@@ -43,9 +43,12 @@ CDP_HOST="literal"
             .replace('target="/archive"', 'target="/home/dev/.claude/extra"')
         )
     elif case == "mode":
-        path.write_text(path.read_text().replace(
-            'target="/archive"', 'target="/archive"\nread_only="true"',
-        ))
+        path.write_text(
+            path.read_text().replace(
+                'target="/archive"',
+                'target="/archive"\nread_only="true"',
+            )
+        )
     elif case == "syntax":
         path.write_text(path.read_text() + "[\n")
     monkeypatch.setattr("djinn_in_a_box.config.loader.CONFIG_FILE", path)
@@ -92,7 +95,11 @@ CDP_HOST="literal"
         row.name: row for row in collected if row.name.startswith(("mounts.", "environment."))
     }
     expected = {
-        "mounts.archive", "mounts.worker", "mounts.good", "mounts.rw", "environment.CDP_HOST",
+        "mounts.archive",
+        "mounts.worker",
+        "mounts.good",
+        "mounts.rw",
+        "environment.CDP_HOST",
     }
     if case == "schema":
         expected |= {"environment.DOCKER_HOST", "environment.BAD"}

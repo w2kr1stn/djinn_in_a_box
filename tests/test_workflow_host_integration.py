@@ -481,8 +481,12 @@ def test_doctor_discovery(case, monkeypatch, code, stdout, stderr, status, detai
     assert (row.status, row.detail) == (status, detail)
     run.assert_called_once_with(
         [
-            session.DOCKER_EXECUTABLE, "container", "inspect", "djinn",
-            "--format", "{{json .State.Running}}",
+            session.DOCKER_EXECUTABLE,
+            "container",
+            "inspect",
+            "djinn",
+            "--format",
+            "{{json .State.Running}}",
         ],
         stdin=subprocess.DEVNULL,
         capture_output=True,

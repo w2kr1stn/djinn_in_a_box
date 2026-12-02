@@ -63,9 +63,7 @@ class TestModel:
         self, mock_app_config: AppConfig, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         monkeypatch.setenv("HOME", str(tmp_path))
-        config = AppConfig(
-            code_dir=mock_app_config.code_dir, sops_age_key_file="~/keys.txt"
-        )
+        config = AppConfig(code_dir=mock_app_config.code_dir, sops_age_key_file="~/keys.txt")
         assert config.sops_age_key_file == tmp_path / "keys.txt"
 
     @pytest.mark.parametrize("value", ["relative/keys.txt", "/abs/with:colon/keys.txt"])
@@ -99,17 +97,13 @@ class TestConfigCommand:
         assert _format_config_value(updated, "general.sops_age_key_file") == str(key_file)
 
     @pytest.mark.parametrize("value", ["", "none", "NULL"])
-    def test_set_none_unsets(
-        self, mock_app_config: AppConfig, key_file: Path, value: str
-    ) -> None:
+    def test_set_none_unsets(self, mock_app_config: AppConfig, key_file: Path, value: str) -> None:
         configured = _with_key(mock_app_config, key_file)
         updated = _set_config_value(configured, "general.sops_age_key_file", value)
         assert updated.sops_age_key_file is None
         assert _format_config_value(updated, "general.sops_age_key_file") == "unset"
 
-    def test_other_keys_keep_the_identity(
-        self, mock_app_config: AppConfig, key_file: Path
-    ) -> None:
+    def test_other_keys_keep_the_identity(self, mock_app_config: AppConfig, key_file: Path) -> None:
         # `config set` rebuilds AppConfig field by field; a forgotten field is erased.
         configured = _with_key(mock_app_config, key_file)
         assert _build_config(configured, timezone="Europe/Berlin").sops_age_key_file == key_file
@@ -150,9 +144,7 @@ class TestMountArgs:
         args = get_sops_age_key_mount_args(_with_key(mock_app_config, key_file))
         assert args == ["-v", f"{key_file}:{SOPS_AGE_KEY_TARGET}:ro", "-e", _EXPECTED_ENV]
 
-    def test_refuses_an_unsafe_identity(
-        self, mock_app_config: AppConfig, key_file: Path
-    ) -> None:
+    def test_refuses_an_unsafe_identity(self, mock_app_config: AppConfig, key_file: Path) -> None:
         key_file.chmod(0o644)
         with pytest.raises(SopsAgeKeyFileError, match="group or others"):
             get_sops_age_key_mount_args(_with_key(mock_app_config, key_file))
@@ -184,7 +176,11 @@ class TestComposeRun:
 
     @pytest.mark.parametrize("interactive", [False, True])
     def test_fails_closed_before_docker_runs(
-        self, mock_run: MagicMock, _root: MagicMock, mock_app_config: AppConfig, tmp_path: Path,
+        self,
+        mock_run: MagicMock,
+        _root: MagicMock,
+        mock_app_config: AppConfig,
+        tmp_path: Path,
         interactive: bool,
     ) -> None:
         error_type = SopsAgeKeyFileError if interactive else RunRefusedError

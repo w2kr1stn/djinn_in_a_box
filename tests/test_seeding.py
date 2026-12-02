@@ -42,9 +42,7 @@ def _target(project_root: Path, entry: SeedEntry) -> Path:
     return project_root / entry.target
 
 
-def _plant_after_gate(
-    monkeypatch: pytest.MonkeyPatch, plant: Callable[[Path], None]
-) -> None:
+def _plant_after_gate(monkeypatch: pytest.MonkeyPatch, plant: Callable[[Path], None]) -> None:
     real_gate = seeding_mod.workflow_root_is_uninitialized
 
     def gate(root: Path) -> bool:
@@ -185,8 +183,11 @@ def test_baseline_root_swap_after_open_keeps_writes_at_opened_root(
     outside.mkdir(mode=0o755)
     (outside / "keep").write_bytes(b"outside bytes")
     (outside / "AGENTS.md").write_bytes(b"outside baseline sentinel")
-    before = (outside.stat().st_mode, (outside / "keep").stat().st_mode,
-              (outside / "AGENTS.md").stat().st_mode)
+    before = (
+        outside.stat().st_mode,
+        (outside / "keep").stat().st_mode,
+        (outside / "AGENTS.md").stat().st_mode,
+    )
     real_open = seeding_mod.open_root
     opened = False
 
@@ -210,8 +211,11 @@ def test_baseline_root_swap_after_open_keeps_writes_at_opened_root(
     assert (outside / "keep").read_bytes() == b"outside bytes"
     assert (outside / "AGENTS.md").read_bytes() == b"outside baseline sentinel"
     assert sorted(p.name for p in outside.iterdir()) == ["AGENTS.md", "keep"]
-    assert before == (outside.stat().st_mode, (outside / "keep").stat().st_mode,
-                      (outside / "AGENTS.md").stat().st_mode)
+    assert before == (
+        outside.stat().st_mode,
+        (outside / "keep").stat().st_mode,
+        (outside / "AGENTS.md").stat().st_mode,
+    )
 
 
 @pytest.mark.parametrize("mode", [0o644, 0o744, 0o654])
@@ -230,9 +234,7 @@ def test_baseline_installed_file_keeps_source_owner_executable_bit(
 
 
 @pytest.mark.parametrize("mode", [0o644, 0o744, 0o654])
-def test_baseline_nested_file_keeps_source_owner_executable_bit(
-    tmp_path: Path, mode: int
-) -> None:
+def test_baseline_nested_file_keeps_source_owner_executable_bit(tmp_path: Path, mode: int) -> None:
     _write_seed_fixture(tmp_path)
     source = tmp_path / "templates/seed/config/claude/skills/nested"
     source.mkdir()
@@ -386,14 +388,16 @@ def test_baseline_tree_swap_after_population_refused(
         if dst == "skills":
             assert (root / src / "nested/content").read_bytes() == b"shipped bytes"
             populated_fd = next(
-                int(fd) for fd in os.listdir("/proc/self/fd")
+                int(fd)
+                for fd in os.listdir("/proc/self/fd")
                 if Path(f"/proc/self/fd/{fd}").exists()
                 and Path(os.readlink(f"/proc/self/fd/{fd}")) == root / src
             )
             os.rename(src, "saved", *args, **kwargs)
             if kind in {"link", "populated-link"}:
-                os.symlink(saved if kind == "populated-link" else outside, src,
-                           dir_fd=kwargs["src_dir_fd"])
+                os.symlink(
+                    saved if kind == "populated-link" else outside, src, dir_fd=kwargs["src_dir_fd"]
+                )
             elif kind == "file":
                 (root / src).write_bytes(b"substitute")
             else:
@@ -426,10 +430,14 @@ def test_baseline_failures_translate_to_seeding_error_with_remedy(
 ) -> None:
     _write_seed_fixture(tmp_path)
     root = tmp_path / "config/claude"
-    refused = (root if operation == "open"
-               else root / ("skills" if operation == "tree" else "AGENTS.md"))
-    exc = (contained_paths.PathContainmentError(refused, "symlink") if failure == "containment"
-           else PermissionError(errno.EACCES, "denied"))
+    refused = (
+        root if operation == "open" else root / ("skills" if operation == "tree" else "AGENTS.md")
+    )
+    exc = (
+        contained_paths.PathContainmentError(refused, "symlink")
+        if failure == "containment"
+        else PermissionError(errno.EACCES, "denied")
+    )
 
     def fail(*args: Any, **kwargs: Any) -> Any:
         raise exc
@@ -446,8 +454,12 @@ def test_baseline_failures_translate_to_seeding_error_with_remedy(
 
         monkeypatch.setattr(seeding_mod.os, "stat", fail_stat)
     else:
-        name = {"open": "open_root", "remove": "remove_entry", "file": "install_file",
-                "tree": "install_tree"}[operation]
+        name = {
+            "open": "open_root",
+            "remove": "remove_entry",
+            "file": "install_file",
+            "tree": "install_tree",
+        }[operation]
         monkeypatch.setattr(seeding_mod, name, fail)
     before = len(list(Path("/proc/self/fd").iterdir()))
     with pytest.raises(SeedingError, match="then rerun") as raised:
@@ -544,8 +556,8 @@ def test_baseline_error_reports_filename_when_distinct_from_target(
     with pytest.raises(SeedingError) as failed:
         seed_config(tmp_path)
 
-    assert (
-        f"Cannot install baseline seed target {target}: synthetic I/O error." in str(failed.value)
+    assert f"Cannot install baseline seed target {target}: synthetic I/O error." in str(
+        failed.value
     )
     assert f"Failing path: {other}." in str(failed.value)
     assert failed.value.__cause__ is failure
@@ -643,9 +655,7 @@ def test_non_claude_first_use_creates_empty_workflow_roots(
         assert _target(tmp_path, entry).exists()
 
 
-def test_wrong_type_targets_are_repaired(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_wrong_type_targets_are_repaired(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     directory_entry = SeedEntry(Path("config/sample-dir"), Path("config/sample-dir"), "directory")
     monkeypatch.setattr(seeding_mod, "SHARED_SEEDS", (*SHARED_SEEDS, directory_entry))
     _write_seed_fixture(tmp_path)
@@ -731,7 +741,8 @@ def test_pristine_workflow_seed_digest_matches_shipped_bytes(tmp_path: Path) -> 
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root bypasses directory write permissions")
 def test_baseline_permission_failure_has_target_and_ownership_remedy(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _write_seed_fixture(tmp_path)
     root = tmp_path / "config/claude"
@@ -751,7 +762,8 @@ def test_baseline_permission_failure_has_target_and_ownership_remedy(
 
 
 def test_baseline_refusal_has_conflict_remedy_without_writability_advice(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _write_seed_fixture(tmp_path)
     root = tmp_path / "config/claude"
@@ -784,7 +796,8 @@ def test_baseline_refusal_has_conflict_remedy_without_writability_advice(
 
 
 def test_baseline_io_failure_has_target_and_writability_remedy(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _write_seed_fixture(tmp_path)
     root = tmp_path / "config/claude"

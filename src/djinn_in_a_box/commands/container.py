@@ -339,7 +339,8 @@ def start(
 
     declared = inspect_declarations(config.mounts, config.environment).mounts
     for skipped in nested_declarations(
-        ((name, declaration.target) for name, declaration in declared.items()), mounts,
+        ((name, declaration.target) for name, declaration in declared.items()),
+        mounts,
     ):
         status_line(
             "Skipped",
@@ -493,7 +494,8 @@ def _list_existing_volumes(config: AppConfig | None = None) -> dict[str, list[st
         existing = get_existing_volumes_by_category(category, config)
         missing = [
             f"{name} (not created)"
-            for name in names if name not in builtins and name not in existing
+            for name in names
+            if name not in builtins and name not in existing
         ]
         if existing or missing:
             entries[category] = existing + missing
@@ -630,7 +632,6 @@ def status() -> None:
     else:
         status_line("Agent Docker", "Not running", "status.disabled")
 
-
     # Serve is advisory: a failed snapshot must not break the container status command.
     from djinn_in_a_box.core import serve as serve_core
     from djinn_in_a_box.core.console import escape_nonprintable
@@ -642,8 +643,9 @@ def status() -> None:
         elif snapshot.container.state == serve_core.ContainerState.ABSENT:
             status_line("Serve", "Container not running", "status.disabled")
         elif not snapshot.container.detached:
-            status_line("Serve", "Not available (container not started with --detach)",
-                        "status.disabled")
+            status_line(
+                "Serve", "Not available (container not started with --detach)", "status.disabled"
+            )
         elif snapshot.busy:
             status_line("Serve", "busy (start/stop in progress)", "status.disabled")
         else:
@@ -655,17 +657,24 @@ def status() -> None:
                 if state == "running":
                     value = "Running"
                     if name == serve_core.OPENCODE:
-                        value += (f" - http://127.0.0.1:{snapshot.port}" if snapshot.published
-                                  else " - port not published (recreate once)")
+                        value += (
+                            f" - http://127.0.0.1:{snapshot.port}"
+                            if snapshot.published
+                            else " - port not published (recreate once)"
+                        )
                 elif state == "degraded":
                     value = f"Degraded: {row['reason']}"
                 elif state == "exited":
                     value = f"Exited: {row['last_line'] or ''}"
-                status_line(label, escape_nonprintable(value),
-                            "status.enabled" if state == "running" else "status.disabled")
+                status_line(
+                    label,
+                    escape_nonprintable(value),
+                    "status.enabled" if state == "running" else "status.disabled",
+                )
                 if name == serve_core.OPENCODE and row["foreign_listener"]:
-                    status_line(label, "note: port 4096 is used by another process",
-                                "status.disabled")
+                    status_line(
+                        label, "note: port 4096 is used by another process", "status.disabled"
+                    )
             if snapshot.funnel:
                 status_line("Serve", serve_core.FUNNEL_WARNING, "status.disabled")
     except serve_core.ServeError:
@@ -1071,8 +1080,12 @@ def clean_all(
                 _logout_opencode(config)
                 hostctl.delete_state_locked()
                 info("Deleting all volumes...")
-                all_volumes = [v for vols in categories.values() for v in vols
-                               if v not in DESKTOP_RUNTIME_VOLUMES]
+                all_volumes = [
+                    v
+                    for vols in categories.values()
+                    for v in vols
+                    if v not in DESKTOP_RUNTIME_VOLUMES
+                ]
                 results = delete_volumes(all_volumes)
                 for vol, deleted in results.items():
                     if deleted:

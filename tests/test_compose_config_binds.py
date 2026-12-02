@@ -69,15 +69,18 @@ def test_config_binds_are_read_only_except_the_default_source(compose_yaml_loade
     for path in paths:
         compose = _compose(path, compose_yaml_loader)
         checked.extend(
-            source for source, _, read_only in _binds(compose)
+            source
+            for source, _, read_only in _binds(compose)
             if posixpath.normpath(source).split("/")[0] == "config" and read_only
         )
         assert _writable_config_binds(compose) == [], path.name
     assert checked
 
 
-@pytest.mark.parametrize("source", ["./config", "config", "./config/", "config/",
-                                    "config/opencode", "./config/opencode/"])
+@pytest.mark.parametrize(
+    "source",
+    ["./config", "config", "./config/", "config/", "config/opencode", "./config/opencode/"],
+)
 def test_writable_config_source_spellings_are_refused(source: str) -> None:
     compose = {"services": {"dev": {"volumes": [f"{source}:/workflow"]}}}
     assert _writable_config_binds(compose)

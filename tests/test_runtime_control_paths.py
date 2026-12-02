@@ -16,8 +16,14 @@ CONTROL_FILES = {
     "LOADED": "loaded",
     "OBSERVER_LOG": "observer.log",
 }
-SUBTREE_PATHS = {"public", "export", "private", "private/agent.sock", "export/auth.sock",
-                 "export/observer-exit"}
+SUBTREE_PATHS = {
+    "public",
+    "export",
+    "private",
+    "private/agent.sock",
+    "export/auth.sock",
+    "export/observer-exit",
+}
 
 
 def test_runtime_control_paths_use_constants():
@@ -120,7 +126,8 @@ def test_private_state_paths_match_runtime_controls(tmp_path, monkeypatch):
 
     tree = ast.parse(Path(host_sealing.__file__).read_text())
     function = next(
-        node for node in tree.body
+        node
+        for node in tree.body
         if isinstance(node, ast.FunctionDef) and node.name == "private_state_paths"
     )
     used = set()
@@ -142,7 +149,8 @@ def test_private_state_paths_match_runtime_controls(tmp_path, monkeypatch):
 def test_git_diagnostics_uses_runtime_state_constant():
     tree = ast.parse(Path(git_diagnostics.__file__).read_text())
     assignments = [
-        node.value for node in ast.walk(tree)
+        node.value
+        for node in ast.walk(tree)
         if isinstance(node, ast.Assign)
         and any(
             isinstance(target, ast.Name) and target.id == "state_path" for target in node.targets

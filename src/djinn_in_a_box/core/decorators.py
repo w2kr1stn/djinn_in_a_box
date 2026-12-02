@@ -36,8 +36,7 @@ def handle_config_errors(func: Callable[P, R]) -> Callable[P, R]:
                 warning("Run `djinn init` to create it, then retry.")
             else:
                 warning(
-                    "Check that the configuration directory is readable and lockable, "
-                    "then retry."
+                    "Check that the configuration directory is readable and lockable, then retry."
                 )
             raise typer.Exit(1) from None
         except (ConfigNotFoundError, ConfigValidationError) as e:

@@ -114,7 +114,8 @@ def _seed_claude_baseline(seed_root: Path, claude_root: Path) -> list[Path]:
         try:
             if entry.kind == "file":
                 prepared_files[entry] = (
-                    source.read_bytes(), bool(source.stat().st_mode & stat.S_IXUSR)
+                    source.read_bytes(),
+                    bool(source.stat().st_mode & stat.S_IXUSR),
                 )
             else:
                 _preflight_seed_tree(source)
@@ -219,6 +220,8 @@ def workflow_root_is_uninitialized(path: Path) -> bool:
     if not path.is_dir():
         return True
     return next(path.iterdir(), None) is None
+
+
 def _ensure_workflow_roots(project_root: Path) -> list[Path]:
     targets = tuple(project_root / "config" / name for name in WORKFLOW_ROOT_NAMES)
     for target in targets:

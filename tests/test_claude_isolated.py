@@ -26,17 +26,22 @@ ISOLATION_FLAGS = [
 ISOLATED_DEFINITION = {
     "binary": "claude",
     "description": (
-        "Claude Code without user or project context: "
-        "no tools, MCP, hooks, settings or memory"
+        "Claude Code without user or project context: no tools, MCP, hooks, settings or memory"
     ),
     "headless_flags": ["-p", "--no-session-persistence"],
     "read_only_flags": [
-        "--safe-mode", "--setting-sources=", "--strict-mcp-config",
-        "--disable-slash-commands", "--tools=",
+        "--safe-mode",
+        "--setting-sources=",
+        "--strict-mcp-config",
+        "--disable-slash-commands",
+        "--tools=",
     ],
     "write_flags": [
-        "--safe-mode", "--setting-sources=", "--strict-mcp-config",
-        "--disable-slash-commands", "--tools=",
+        "--safe-mode",
+        "--setting-sources=",
+        "--strict-mcp-config",
+        "--disable-slash-commands",
+        "--tools=",
     ],
     "json_flags": ["--output-format", "json"],
     "model_flag": "--model",
@@ -109,7 +114,8 @@ def test_commented_example_matches_spec() -> None:
 
 
 @pytest.mark.parametrize(
-    "write,json_output,model", product((False, True), (False, True), (None, "M")),
+    "write,json_output,model",
+    product((False, True), (False, True), (None, "M")),
 )
 def test_headless_command_is_exact(write: bool, json_output: bool, model: str | None) -> None:
     expected = "claude -p --no-session-persistence "
@@ -122,17 +128,24 @@ def test_headless_command_is_exact(write: bool, json_output: bool, model: str | 
         expected += "--output-format json "
     expected += '-- "$AGENT_PROMPT"'
     command = build_agent_command(
-        DEFAULT_AGENTS["claude-isolated"], write=write, json_output=json_output, model=model,
+        DEFAULT_AGENTS["claude-isolated"],
+        write=write,
+        json_output=json_output,
+        model=model,
     )
     assert command == expected
 
 
 @pytest.mark.parametrize("shell", ["bash", "zsh"])
 @pytest.mark.parametrize(
-    "prompt", ["- list item", "", 'quoted " $(echo x)\n$(touch "$PROMPT_MARKER")'],
+    "prompt",
+    ["- list item", "", 'quoted " $(echo x)\n$(touch "$PROMPT_MARKER")'],
 )
 def test_prompt_reaches_shell_as_one_literal_argument(
-    shell: str, prompt: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    shell: str,
+    prompt: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     executable = shutil.which(shell)
     if executable is None:
@@ -146,7 +159,10 @@ def test_prompt_reaches_shell_as_one_literal_argument(
     monkeypatch.setenv("PROMPT_MARKER", str(marker))
     command = build_agent_command(DEFAULT_AGENTS["claude-isolated"])
     result = subprocess.run(
-        [executable, "-c", command], capture_output=True, text=True, check=False,
+        [executable, "-c", command],
+        capture_output=True,
+        text=True,
+        check=False,
     )
     expected_argv = ["-p", "--no-session-persistence", *ISOLATION_FLAGS, "--", prompt]
     assert result.returncode == 0
@@ -164,10 +180,14 @@ def session_manager(monkeypatch: pytest.MonkeyPatch) -> SessionManager:
 @pytest.mark.parametrize("model", [None, "M"])
 @pytest.mark.parametrize("prompt", [None, "initial prompt"])
 def test_interactive_session_keeps_isolation_without_headless_flags(
-    session_manager: SessionManager, model: str | None, prompt: str | None,
+    session_manager: SessionManager,
+    model: str | None,
+    prompt: str | None,
 ) -> None:
     command = session_manager._build_interactive_command(
-        DEFAULT_AGENTS["claude-isolated"], model, prompt,
+        DEFAULT_AGENTS["claude-isolated"],
+        model,
+        prompt,
     )
     expected = "claude " + ("--model M " if model is not None else "")
     expected += (
@@ -181,11 +201,13 @@ def test_interactive_session_keeps_isolation_without_headless_flags(
 
 
 def test_container_headless_session_uses_shared_builder(
-    session_manager: SessionManager, tmp_path: Path,
+    session_manager: SessionManager,
+    tmp_path: Path,
 ) -> None:
     with (
         patch(
-            "djinn_in_a_box.commands.agent.build_agent_command", wraps=build_agent_command,
+            "djinn_in_a_box.commands.agent.build_agent_command",
+            wraps=build_agent_command,
         ) as build,
         patch(
             "djinn_in_a_box.core.session.subprocess.run",
@@ -193,7 +215,9 @@ def test_container_headless_session_uses_shared_builder(
         ) as run,
     ):
         result = session_manager.run_headless(
-            workspace_dir=tmp_path, agent="claude-isolated", prompt="prompt",
+            workspace_dir=tmp_path,
+            agent="claude-isolated",
+            prompt="prompt",
             target=SessionTarget("container"),
         )
     build.assert_called_once_with(DEFAULT_AGENTS["claude-isolated"], model=None)
@@ -208,22 +232,30 @@ def test_container_headless_session_uses_shared_builder(
 
 @pytest.mark.parametrize("mode", ["interactive", "headless"])
 def test_host_fallback_refuses_isolated_without_subprocesses(
-    session_manager: SessionManager, tmp_path: Path, mode: str,
+    session_manager: SessionManager,
+    tmp_path: Path,
+    mode: str,
 ) -> None:
     with (
         patch.object(
-            session_manager, "_guard_host_workspace", wraps=session_manager._guard_host_workspace,
+            session_manager,
+            "_guard_host_workspace",
+            wraps=session_manager._guard_host_workspace,
         ) as guard,
         patch("djinn_in_a_box.core.session.subprocess.run") as run,
     ):
         if mode == "headless":
             result = session_manager.run_headless(
-                workspace_dir=tmp_path, agent="claude-isolated", prompt="prompt",
+                workspace_dir=tmp_path,
+                agent="claude-isolated",
+                prompt="prompt",
                 target=SessionTarget(),
             )
         else:
             result = session_manager.run_interactive(
-                workspace_dir=tmp_path, agent="claude-isolated", target=SessionTarget(),
+                workspace_dir=tmp_path,
+                agent="claude-isolated",
+                target=SessionTarget(),
             )
     guard.assert_called_once_with(tmp_path, "claude-isolated")
     run.assert_not_called()

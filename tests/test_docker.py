@@ -167,8 +167,9 @@ def test_sync_operations_refuse_wrong_type_roots(
             assert not result.success
             assert not result.extraction_admitted
             assert str(target) in result.stderr
-            assert ("symlink" if kind in {"link", "dangling"}
-                    else "not a directory") in result.stderr
+            assert (
+                "symlink" if kind in {"link", "dangling"} else "not a directory"
+            ) in result.stderr
             assert result.stderr.splitlines()[-1] == (
                 f"Replace {target} with a real directory, then retry."
             )
@@ -466,8 +467,11 @@ def test_restore_sync_path_refuses_clear_failure_before_extraction(
     staging.mkdir()
     (staging / "djinn-sync-claude.tar.gz").touch()
     monkeypatch.setenv("DJINN_CONFIG_ROOT", str(root))
-    exc = (contained_paths.PathContainmentError(target, "symlink") if failure == "containment"
-           else PermissionError(errno.EACCES, "denied"))
+    exc = (
+        contained_paths.PathContainmentError(target, "symlink")
+        if failure == "containment"
+        else PermissionError(errno.EACCES, "denied")
+    )
     with (
         patch.object(docker_mod, "clear_directory", side_effect=exc),
         patch.object(docker_mod, "_run_captured") as extract,
@@ -537,9 +541,7 @@ def _parse_dockerfile_symlink_line(line: str) -> list[tuple[str, str]]:
     return parsed
 
 
-def _assert_dockerfile_aliases_are_reserved(
-    dockerfile: str, reserved: set[Path]
-) -> int:
+def _assert_dockerfile_aliases_are_reserved(dockerfile: str, reserved: set[Path]) -> int:
     """Check every Dockerfile symlink alias against exact/ancestor reservations."""
     matched = 0
     home = Path("/home/dev")
@@ -569,9 +571,7 @@ def _assert_dockerfile_aliases_are_reserved(
 
 
 def _assert_compose_anchor_uses_short_form(lines: list[str]) -> None:
-    assert not any(
-        re.match(r"\s*(?:-\s+)?type\s*:", line) for line in lines
-    )
+    assert not any(re.match(r"\s*(?:-\s+)?type\s*:", line) for line in lines)
 
 
 class TestParseMountSpec:
@@ -647,9 +647,7 @@ class TestResolveContainerMounts:
     def test_derives_a_nonempty_target_for_root_source(self) -> None:
         mounts = resolve_container_mounts(("/",))
 
-        assert mounts == (
-            ContainerMount(source=Path("/"), target=Path("/home/dev/mount/root")),
-        )
+        assert mounts == (ContainerMount(source=Path("/"), target=Path("/home/dev/mount/root")),)
 
     def test_distinguishes_duplicate_basenames_with_one_parent(self, tmp_path: Path) -> None:
         first = tmp_path / "one" / "src"
@@ -670,9 +668,7 @@ class TestResolveContainerMounts:
         automatic.mkdir(parents=True)
         explicit.mkdir()
 
-        mounts = resolve_container_mounts(
-            (str(automatic), f"{explicit}:/home/dev/mount/src")
-        )
+        mounts = resolve_container_mounts((str(automatic), f"{explicit}:/home/dev/mount/src"))
 
         assert [mount.target for mount in mounts] == [
             Path("/home/dev/mount/customer-src"),
@@ -732,8 +728,12 @@ class TestMountTargetCollisions:
 
         with pytest.raises(MountCollisionError) as exc_info:
             validate_container_mounts(
-                mounts, mock_app_config, docker_mode,
-                shell_args=[], sops_args=[], zone_overlay_targets=(),
+                mounts,
+                mock_app_config,
+                docker_mode,
+                shell_args=[],
+                sops_args=[],
+                zone_overlay_targets=(),
             )
 
         assert str(exc_info.value) == (
@@ -752,8 +752,12 @@ class TestMountTargetCollisions:
 
         with pytest.raises(MountCollisionError) as exc_info:
             validate_container_mounts(
-                mounts, mock_app_config, docker_mode,
-                shell_args=[], sops_args=[], zone_overlay_targets=(),
+                mounts,
+                mock_app_config,
+                docker_mode,
+                shell_args=[],
+                sops_args=[],
+                zone_overlay_targets=(),
             )
 
         assert str(exc_info.value) == (
@@ -771,15 +775,17 @@ class TestMountTargetCollisions:
         self, mock_app_config: AppConfig, tmp_path: Path, root: Path | None
     ) -> None:
         target = (
-            root.with_name(root.name + "2")
-            if root is not None
-            else Path("/home/dev/.cache/other")
+            root.with_name(root.name + "2") if root is not None else Path("/home/dev/.cache/other")
         )
         mounts = resolve_container_mounts((f"{tmp_path}:{target}",))
 
         validate_container_mounts(
-            mounts, mock_app_config, DockerMode.NONE,
-            shell_args=[], sops_args=[], zone_overlay_targets=(),
+            mounts,
+            mock_app_config,
+            DockerMode.NONE,
+            shell_args=[],
+            sops_args=[],
+            zone_overlay_targets=(),
         )
 
     def test_mount_targets_from_args_rejects_unknown_volume_flag(self) -> None:
@@ -974,9 +980,7 @@ class TestMountTargetCollisions:
     ) -> None:
         self._without_runtime_mounts(monkeypatch)
 
-        with pytest.raises(
-            MountCollisionError, match=r"conflict path: /home/dev/\.claude"
-        ):
+        with pytest.raises(MountCollisionError, match=r"conflict path: /home/dev/\.claude"):
             validate_container_mounts(
                 (ContainerMount(tmp_path, Path("/home/dev/.config/claude")),),
                 mock_app_config,
@@ -989,9 +993,7 @@ class TestMountTargetCollisions:
         self._without_runtime_mounts(monkeypatch)
         mounts = resolve_container_mounts((f"{tmp_path}:/home/dev/.config/claude/skills",))
 
-        with pytest.raises(
-            MountCollisionError, match=r"conflict path: /home/dev/\.claude/skills"
-        ):
+        with pytest.raises(MountCollisionError, match=r"conflict path: /home/dev/\.claude/skills"):
             validate_container_mounts(mounts, mock_app_config, DockerMode.NONE)
 
     def test_rejects_unoccupied_child_of_image_claude_alias(
@@ -1029,9 +1031,7 @@ class TestMountTargetCollisions:
         try:
             with pytest.raises(
                 MountCollisionError,
-                match=re.escape(
-                    "conflict path: /run/djinn/audio"
-                ),
+                match=re.escape("conflict path: /run/djinn/audio"),
             ):
                 validate_container_mounts(
                     resolve_container_mounts((f"{tmp_path}:{target}",)),
@@ -1064,9 +1064,7 @@ class TestMountTargetCollisions:
         try:
             with pytest.raises(
                 MountCollisionError,
-                match=re.escape(
-                    "conflict path: /run/djinn/dbus"
-                ),
+                match=re.escape("conflict path: /run/djinn/dbus"),
             ):
                 validate_container_mounts(
                     resolve_container_mounts((f"{tmp_path}:{target}",)),
@@ -1227,9 +1225,7 @@ class TestMountTargetCollisions:
             )
 
     @pytest.mark.parametrize("flags", ["-s", "-sfn", "-snf", "-sf", "-sfT", "--symbolic"])
-    def test_dockerfile_symlink_parser_accepts_all_symlink_flag_forms(
-        self, flags: str
-    ) -> None:
+    def test_dockerfile_symlink_parser_accepts_all_symlink_flag_forms(self, flags: str) -> None:
         assert _parse_dockerfile_symlink_line(f"RUN ln {flags} ~/.claude ~/.config/claude") == [
             ("~/.claude", "~/.config/claude")
         ]
@@ -1393,9 +1389,7 @@ class TestWorkflowImageCompatibility:
         assert run.call_args_list[1].args[0] == [docker_mod.DOCKER_EXECUTABLE, "info"]
 
     @patch("djinn_in_a_box.core.docker.subprocess.run")
-    def test_inspect_failure_is_unknown_when_daemon_is_unreachable(
-        self, run: MagicMock
-    ) -> None:
+    def test_inspect_failure_is_unknown_when_daemon_is_unreachable(self, run: MagicMock) -> None:
         run.side_effect = (
             MagicMock(
                 returncode=1, stdout="", stderr="Error: No such image: djinn-in-a-box:latest"
@@ -1469,9 +1463,7 @@ class TestGetComposeFiles:
         files = get_compose_files()
 
         assert files[:2] == ["-p", "djinn-test"]
-        compose = yaml.safe_load(
-            (Path(__file__).parents[1] / "docker-compose.yml").read_text()
-        )
+        compose = yaml.safe_load((Path(__file__).parents[1] / "docker-compose.yml").read_text())
         assert compose["name"] == "djinn-in-a-box"
 
 
@@ -1706,15 +1698,25 @@ class TestComposeBuild:
         monkeypatch.setattr(docker_mod, "get_project_root", lambda: Path("/project"))
         run = MagicMock(return_value=docker_mod.RunResult(returncode=0))
         monkeypatch.setattr(docker_mod, "_run_streamed", run)
-        compose_build(mock_app_config, no_cache=True, agent_args={
-            "OPENCODE_VERSION": "1.18.40", "CODEX_VERSION": "0.161.0",
-            "CLAUDE_CODE_VERSION": "2.1.300",
-        })
+        compose_build(
+            mock_app_config,
+            no_cache=True,
+            agent_args={
+                "OPENCODE_VERSION": "1.18.40",
+                "CODEX_VERSION": "0.161.0",
+                "CLAUDE_CODE_VERSION": "2.1.300",
+            },
+        )
         argv = run.call_args.args[0]
-        assert argv[argv.index("--no-cache") + 1:] == [
-            "--set", "dev.args.CLAUDE_CODE_VERSION=2.1.300",
-            "--set", "dev.args.CODEX_VERSION=0.161.0",
-            "--set", "dev.args.OPENCODE_VERSION=1.18.40", "dev", "dbus-helper",
+        assert argv[argv.index("--no-cache") + 1 :] == [
+            "--set",
+            "dev.args.CLAUDE_CODE_VERSION=2.1.300",
+            "--set",
+            "dev.args.CODEX_VERSION=0.161.0",
+            "--set",
+            "dev.args.OPENCODE_VERSION=1.18.40",
+            "dev",
+            "dbus-helper",
         ]
 
     @pytest.mark.parametrize("agent_args", [None, {}])
@@ -1726,9 +1728,18 @@ class TestComposeBuild:
         monkeypatch.setattr(docker_mod, "_run_streamed", run)
         compose_build(agent_args=agent_args)
         assert run.call_args.args[0] == [
-            docker_mod.DOCKER_EXECUTABLE, "buildx", "bake", "-f", "/project/docker-compose.yml",
-            "-f", "/project/docker-compose.desktop.yml",
-            "--progress", "plain", "--load", "dev", "dbus-helper",
+            docker_mod.DOCKER_EXECUTABLE,
+            "buildx",
+            "bake",
+            "-f",
+            "/project/docker-compose.yml",
+            "-f",
+            "/project/docker-compose.desktop.yml",
+            "--progress",
+            "plain",
+            "--load",
+            "dev",
+            "dbus-helper",
         ]
 
     @patch("djinn_in_a_box.core.docker.get_project_root")
@@ -1828,9 +1839,18 @@ class TestStreamedBuildPath:
         compose_build()
         argv = mock_run.call_args.args[0]
         assert argv == [
-            docker_mod.DOCKER_EXECUTABLE, "buildx", "bake", "-f", "/project/docker-compose.yml",
-            "-f", "/project/docker-compose.desktop.yml",
-            "--progress", "plain", "--load", "dev", "dbus-helper",
+            docker_mod.DOCKER_EXECUTABLE,
+            "buildx",
+            "bake",
+            "-f",
+            "/project/docker-compose.yml",
+            "-f",
+            "/project/docker-compose.desktop.yml",
+            "--progress",
+            "plain",
+            "--load",
+            "dev",
+            "dbus-helper",
         ]
         assert mock_run.call_args.kwargs["cwd"] == Path("/project")
 
@@ -2414,8 +2434,6 @@ class TestComposeRun:
         assert result.stdout == "captured"
 
 
-
-
 class TestComposeRunErrorHandling:
     """Tests for subprocess error handling in compose_run."""
 
@@ -2852,9 +2870,7 @@ class TestBackgroundProcessGroupGuard:
         self._stdin_state(monkeypatch, isatty=False, foreground=False)
         assert not is_background_process_group()
 
-    def test_ignores_missing_controlling_terminal(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_ignores_missing_controlling_terminal(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """`setsid` leaves no controlling terminal, so the kernel raises no SIGTTOU."""
         self._stdin_state(monkeypatch, isatty=True, no_controlling_terminal=True)
         assert not is_background_process_group()
@@ -3146,6 +3162,8 @@ class TestComposeUpDetached:
         compose_up_detached(mock_app_config, ContainerOptions())
 
         assert mock_run.call_args.kwargs["env"]["DJINN_DETACHED"] == "true"
+
+
 class TestRunningContainerProbeFailure:
     """A failed probe must stay distinguishable from 'no containers running'.
 
@@ -3205,8 +3223,6 @@ def declared_creator(tmp_path, monkeypatch, djinn_named_project_root):
     )
     for name in (
         "get_shell_mount_args",
-
-
         "get_sops_age_key_mount_args",
     ):
         monkeypatch.setattr(docker, name, lambda *args: [])
@@ -3244,21 +3260,26 @@ def _call_declared_creator(kind, config, options=None, **kwargs):
 )
 def test_nested_declarations_boundaries(tmp_path, outer, target, expected):
     result = docker_mod.nested_declarations(
-        [("data", target)], (ContainerMount(tmp_path, Path(outer)),),
+        [("data", target)],
+        (ContainerMount(tmp_path, Path(outer)),),
     )
     assert bool(result) is expected
     if expected:
-        assert result == (docker_mod.NestedDeclaration(
-            "data", docker_mod._normalize_mount_target(target),
-            docker_mod._normalize_mount_target(outer),
-        ),)
+        assert result == (
+            docker_mod.NestedDeclaration(
+                "data",
+                docker_mod._normalize_mount_target(target),
+                docker_mod._normalize_mount_target(outer),
+            ),
+        )
 
 
 def test_nested_declarations_keep_input_order_and_ignore_invalid(tmp_path):
     targets = [("second", "/review/b"), ("bad", "/proc/x"), ("first", "/review/a")]
     mounts = (ContainerMount(tmp_path, Path("/review")),)
     assert [entry.name for entry in docker_mod.nested_declarations(iter(targets), mounts)] == [
-        "second", "first",
+        "second",
+        "first",
     ]
     assert docker_mod.nested_declarations(targets, ()) == ()
     assert docker_mod.nested_declarations(targets, (*mounts, *mounts)) == (
@@ -3283,8 +3304,9 @@ def test_nested_declarations_below_second_distinct_invocation_bind(tmp_path):
 
 @pytest.mark.parametrize("targets", list(permutations(("/review", "/unrelated", "/review/child"))))
 def test_three_invocation_mounts_refuse_nesting_in_every_order(tmp_path, mock_app_config, targets):
-    mounts = tuple(ContainerMount(tmp_path / str(index), Path(target))
-                   for index, target in enumerate(targets))
+    mounts = tuple(
+        ContainerMount(tmp_path / str(index), Path(target)) for index, target in enumerate(targets)
+    )
     with pytest.raises(MountCollisionError) as exc:
         validate_container_mounts(mounts, mock_app_config, DockerMode.NONE)
     message = str(exc.value)
@@ -3314,7 +3336,12 @@ def test_three_invocation_mounts_refuse_nesting_in_every_order(tmp_path, mock_ap
     ],
 )
 def test_nested_invocation_mounts_refused(
-    tmp_path, mock_app_config, outer, inner, reverse, read_only,
+    tmp_path,
+    mock_app_config,
+    outer,
+    inner,
+    reverse,
+    read_only,
 ):
     mounts = (
         ContainerMount(tmp_path / "outer", Path(outer)),
@@ -3322,7 +3349,9 @@ def test_nested_invocation_mounts_refused(
     )
     with pytest.raises(MountCollisionError) as exc:
         validate_container_mounts(
-            mounts[::-1] if reverse else mounts, mock_app_config, DockerMode.NONE,
+            mounts[::-1] if reverse else mounts,
+            mock_app_config,
+            DockerMode.NONE,
         )
     message = str(exc.value)
     if docker_mod._normalize_mount_target(outer).is_relative_to(Path("/home/dev/.claude")):
@@ -3346,7 +3375,8 @@ def test_invocation_siblings_and_equal_targets(tmp_path, mock_app_config, target
     if target == "/review/other":
         validate_container_mounts(
             (ContainerMount(tmp_path, Path("/review/sibling")), mounts[1]),
-            mock_app_config, DockerMode.NONE,
+            mock_app_config,
+            DockerMode.NONE,
         )
     else:
         with pytest.raises(MountCollisionError, match="conflicts with mount.*conflict path"):
@@ -3356,25 +3386,37 @@ def test_invocation_siblings_and_equal_targets(tmp_path, mock_app_config, target
 @pytest.mark.parametrize("kind", ["interactive", "headless", "detached"])
 @pytest.mark.parametrize("form", ["here", "explicit", "derived", "normalized", "second", "none"])
 def test_nested_declarations_filtered_on_every_creator(
-    tmp_path, monkeypatch, declared_creator, generated_overrides, kind, form,
+    tmp_path,
+    monkeypatch,
+    declared_creator,
+    generated_overrides,
+    kind,
+    form,
 ):
     outer = {
-        "here": "/home/dev/workspace", "explicit": "/review",
-        "derived": "/home/dev/mount/tools", "normalized": "/home/dev/workspace",
-        "second": "/review", "none": "/home/dev/workspace",
+        "here": "/home/dev/workspace",
+        "explicit": "/review",
+        "derived": "/home/dev/mount/tools",
+        "normalized": "/home/dev/workspace",
+        "second": "/review",
+        "none": "/home/dev/workspace",
     }[form]
     raw_bind = f"//{outer.lstrip('/')}//old/../bind/" if form == "normalized" else f"{outer}/bind"
-    config = AppConfig.model_validate({
-        **declared_creator.model_dump(),
-        "mounts": {
-            "archive.disk": {"source": str(tmp_path / "archive$disk"), "target": raw_bind},
-            "worker": {"volume": True, "target": f"{outer}/data", "backup": "none"},
-            "control": {
-                "source": str(tmp_path), "target": "/home/dev/workspace2", "read_only": True,
+    config = AppConfig.model_validate(
+        {
+            **declared_creator.model_dump(),
+            "mounts": {
+                "archive.disk": {"source": str(tmp_path / "archive$disk"), "target": raw_bind},
+                "worker": {"volume": True, "target": f"{outer}/data", "backup": "none"},
+                "control": {
+                    "source": str(tmp_path),
+                    "target": "/home/dev/workspace2",
+                    "read_only": True,
+                },
+                "kept": {"volume": True, "target": "/kept", "backup": "none"},
             },
-            "kept": {"volume": True, "target": "/kept", "backup": "none"},
-        },
-    })
+        }
+    )
     payloads = []
 
     def capture(cmd, **kwargs):
@@ -3397,8 +3439,11 @@ def test_nested_declarations_filtered_on_every_creator(
         expected_targets.update((f"{outer}/bind", f"{outer}/data"))
     assert {entry["target"] for entry in delivered} == expected_targets
     assert next(entry for entry in delivered if entry["target"] == "/home/dev/workspace2") == {
-        "type": "bind", "source": str(tmp_path), "target": "/home/dev/workspace2",
-        "read_only": True, "bind": {"create_host_path": False},
+        "type": "bind",
+        "source": str(tmp_path),
+        "target": "/home/dev/workspace2",
+        "read_only": True,
+        "bind": {"create_host_path": False},
     }
     assert set(fragment["volumes"]) == (
         {"djinn-kept", "djinn-worker"} if form == "none" else {"djinn-kept"}
@@ -3412,7 +3457,11 @@ def test_nested_declarations_filtered_on_every_creator(
 @pytest.mark.parametrize("kind", ["interactive", "headless", "detached"])
 @pytest.mark.parametrize("cause", ["marker", "overlap", "missing"])
 def test_left_out_declarations_still_validated(
-    tmp_path, monkeypatch, declared_creator, kind, cause,
+    tmp_path,
+    monkeypatch,
+    declared_creator,
+    kind,
+    cause,
 ):
     from djinn_in_a_box.core.exceptions import DeclarationSpecificationError
 
@@ -3430,7 +3479,9 @@ def test_left_out_declarations_still_validated(
     monkeypatch.setattr(docker_mod.tempfile, "mkstemp", allocation)
     with pytest.raises(DeclarationSpecificationError, match="Declared mount 'bad'"):
         _call_declared_creator(
-            kind, config, ContainerOptions(mounts=(ContainerMount(tmp_path, Path("/review")),)),
+            kind,
+            config,
+            ContainerOptions(mounts=(ContainerMount(tmp_path, Path("/review")),)),
         )
     creation.assert_not_called()
     allocation.assert_not_called()
@@ -3438,13 +3489,19 @@ def test_left_out_declarations_still_validated(
 
 @pytest.mark.parametrize("port", [None, 49381], ids=["default", "configured"])
 def test_detached_override_publishes_opencode_on_loopback_only(
-    monkeypatch, declared_creator, generated_overrides, port,
+    monkeypatch,
+    declared_creator,
+    generated_overrides,
+    port,
 ):
     config = declared_creator
     if port is not None:
-        config = AppConfig.model_validate({
-            **config.model_dump(), "serve": {"opencode_host_port": port},
-        })
+        config = AppConfig.model_validate(
+            {
+                **config.model_dump(),
+                "serve": {"opencode_host_port": port},
+            }
+        )
     payloads = []
 
     def capture(cmd, **kwargs):
@@ -3458,16 +3515,20 @@ def test_detached_override_publishes_opencode_on_loopback_only(
 
     assert result.success
     assert len(payloads) == 1
-    assert payloads[0]["services"]["dev"]["ports"] == [{
-        "target": 4096,
-        "published": str(port if port is not None else 49380),
-        "host_ip": "127.0.0.1",
-        "protocol": "tcp",
-    }]
+    assert payloads[0]["services"]["dev"]["ports"] == [
+        {
+            "target": 4096,
+            "published": str(port if port is not None else 49380),
+            "host_ip": "127.0.0.1",
+            "protocol": "tcp",
+        }
+    ]
 
 
 def test_override_for_helper_service_has_no_ports(
-    monkeypatch, declared_creator, generated_overrides,
+    monkeypatch,
+    declared_creator,
+    generated_overrides,
 ):
     payloads = []
 
@@ -3488,7 +3549,11 @@ def test_override_for_helper_service_has_no_ports(
 
 @pytest.mark.parametrize("interactive", [True, False], ids=["interactive", "headless"])
 def test_compose_run_has_no_published_ports(
-    monkeypatch, declared_creator, generated_overrides, interactive, compose_yaml_loader,
+    monkeypatch,
+    declared_creator,
+    generated_overrides,
+    interactive,
+    compose_yaml_loader,
 ):
     commands, payloads = [], []
 
@@ -3506,7 +3571,7 @@ def test_compose_run_has_no_published_ports(
     assert result.success
     assert len(payloads) == 1
     assert all("ports" not in service for service in payloads[0]["services"].values())
-    run_args = commands[0][commands[0].index("run") + 1:]
+    run_args = commands[0][commands[0].index("run") + 1 :]
     assert not {"-p", "--publish", "--service-ports"}.intersection(run_args)
     root = Path(__file__).resolve().parents[1]
     for path in root.glob("docker-compose*.yml"):
@@ -3518,16 +3583,25 @@ def test_compose_run_has_no_published_ports(
 @pytest.mark.parametrize("mode", [DockerMode.NONE, DockerMode.DIRECT])
 @pytest.mark.parametrize("read_only", [True, False, None], ids=["ro", "rw", "default"])
 def test_declared_entries_on_every_creator(
-    tmp_path, monkeypatch, declared_creator, generated_overrides, kind, mode, read_only,
+    tmp_path,
+    monkeypatch,
+    declared_creator,
+    generated_overrides,
+    kind,
+    mode,
+    read_only,
 ):
     from djinn_in_a_box.core import docker
 
     if read_only is not None:
         mounts = declared_creator.model_dump()["mounts"]
         mounts["archive.disk"]["read_only"] = read_only
-        declared_creator = AppConfig.model_validate({
-            **declared_creator.model_dump(), "mounts": mounts,
-        })
+        declared_creator = AppConfig.model_validate(
+            {
+                **declared_creator.model_dump(),
+                "mounts": mounts,
+            }
+        )
     payloads, commands = [], []
 
     def capture(cmd, **kwargs):
@@ -3590,10 +3664,21 @@ def test_declared_entries_on_every_creator(
 
 @pytest.mark.parametrize("kind", ["interactive", "headless", "detached"])
 @pytest.mark.parametrize(
-    "cause", [
-        "missing", "marker", "target", "volume", "environment", "schema", "caller", "socket",
-        "mode-string", "mode-integer", "volume-ro", "volume-rw",
-    ]
+    "cause",
+    [
+        "missing",
+        "marker",
+        "target",
+        "volume",
+        "environment",
+        "schema",
+        "caller",
+        "socket",
+        "mode-string",
+        "mode-integer",
+        "volume-ro",
+        "volume-rw",
+    ],
 )
 def test_declaration_refusal_precedes_creation(
     tmp_path, monkeypatch, declared_creator, kind, cause
@@ -3613,7 +3698,9 @@ def test_declaration_refusal_precedes_creation(
         entry["read_only"] = "true" if cause == "mode-string" else 1
     elif cause in ("volume-ro", "volume-rw"):
         entry = {
-            "volume": True, "target": "/extra", "backup": "none",
+            "volume": True,
+            "target": "/extra",
+            "backup": "none",
             "read_only": cause == "volume-ro",
         }
     elif cause == "schema":
@@ -3896,7 +3983,8 @@ def test_captured_runs_never_read_the_terminal(monkeypatch):
 
 @pytest.mark.parametrize("name", ["..", "a/b", "unknown", "/absolute", ""])
 def test_restore_sync_path_rejects_unknown_names_before_filesystem_access(
-    tmp_path: Path, name: str,
+    tmp_path: Path,
+    name: str,
 ) -> None:
     root = tmp_path / "parent/config"
     root.mkdir(parents=True)
@@ -3925,7 +4013,9 @@ def test_restore_sync_path_rejects_unknown_names_before_filesystem_access(
 
 @pytest.mark.parametrize("name", [n for names in docker_mod.SYNC_PATHS.values() for n in names])
 def test_restore_sync_path_admits_every_configured_name(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    name: str,
 ) -> None:
     root = tmp_path / "config"
     staging = tmp_path / "staging"
@@ -3944,7 +4034,8 @@ def test_restore_sync_path_admits_every_configured_name(
 
 
 def test_restore_sync_path_hands_inherited_descriptors_to_the_extraction(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     staging = tmp_path / "staging"
     staging.mkdir()
@@ -4261,7 +4352,7 @@ def test_egress_mount_refusals_before_runtime(
         )
     with pytest.raises(
         (EgressSpecificationError, MountSpecificationError, MountCollisionError),
-        match="target|conflicts"
+        match="target|conflicts",
     ):
         compose_run(config, ContainerOptions(egress=plan, mounts=mounts), interactive=False)
     runtime.assert_not_called()
@@ -4350,9 +4441,14 @@ def test_egress_hook_class_guard(tmp_path, key, source):
 def test_egress_mount_class_guard(tmp_path, target, source):
     from djinn_in_a_box.core.exceptions import EgressSpecificationError
 
-    config = AppConfig(code_dir=tmp_path, mounts={
-        "input": {"source": "/input", "target": target, "read_only": True},
-    } if source == "declared" else {})
+    config = AppConfig(
+        code_dir=tmp_path,
+        mounts={
+            "input": {"source": "/input", "target": target, "read_only": True},
+        }
+        if source == "declared"
+        else {},
+    )
     runtime = (ContainerMount(Path("/input"), Path(target), True),) if source == "runtime" else ()
     with pytest.raises(EgressSpecificationError, match="input.*target.*shadows"):
         docker_mod.validate_egress_inputs(config, runtime, {})
@@ -4375,9 +4471,14 @@ def test_egress_invalid_target_keeps_setting_and_escaped_cause(tmp_path, source)
     from djinn_in_a_box.core.exceptions import EgressSpecificationError
 
     target = "/proc/poison\ndjinn-egress: locked 666"
-    config = AppConfig(code_dir=tmp_path, mounts={
-        "bad": {"volume": True, "target": target, "backup": "none"},
-    } if source == "declared" else {})
+    config = AppConfig(
+        code_dir=tmp_path,
+        mounts={
+            "bad": {"volume": True, "target": target, "backup": "none"},
+        }
+        if source == "declared"
+        else {},
+    )
     mounts = (ContainerMount(Path("/input\nsource"), Path(target)),) if source == "runtime" else ()
     with pytest.raises(EgressSpecificationError) as exc:
         docker_mod.validate_egress_inputs(config, mounts, {})
@@ -4396,8 +4497,9 @@ def test_egress_setting_errors_are_single_line(tmp_path, source):
     env = {"LD_POISON\nname": ""} if source == "hook" else {}
     mounts = (ContainerMount(Path("/input\nsource"), Path("/etc/input\nname")),)
     with pytest.raises(EgressSpecificationError) as exc:
-        docker_mod.validate_egress_inputs(AppConfig(code_dir=tmp_path),
-                                         mounts if source == "mount" else (), env)
+        docker_mod.validate_egress_inputs(
+            AppConfig(code_dir=tmp_path), mounts if source == "mount" else (), env
+        )
     assert len(str(exc.value).splitlines()) == 1
     assert "\\n" in str(exc.value)
 
@@ -4406,15 +4508,23 @@ def test_egress_declared_volume_guard_and_positive_control(egress_compose):
     from djinn_in_a_box.core.exceptions import EgressSpecificationError
 
     config, plan, observed, _, _ = egress_compose
-    unsafe = config.model_copy(update={"mounts": {
-        "input": {"volume": True, "target": "/usr/p1-input", "backup": "cache"},
-    }})
+    unsafe = config.model_copy(
+        update={
+            "mounts": {
+                "input": {"volume": True, "target": "/usr/p1-input", "backup": "cache"},
+            }
+        }
+    )
     with pytest.raises(EgressSpecificationError, match="mounts.input.*shadows"):
         compose_run(unsafe, ContainerOptions(egress=plan), interactive=False)
     assert observed == []
-    safe = config.model_copy(update={"mounts": {
-        "input": {"volume": True, "target": "/home/dev/input", "backup": "cache"},
-    }})
+    safe = config.model_copy(
+        update={
+            "mounts": {
+                "input": {"volume": True, "target": "/home/dev/input", "backup": "cache"},
+            }
+        }
+    )
     assert compose_run(safe, ContainerOptions(egress=plan), interactive=False).returncode == 0
     assert observed[-1][1]["services"]["dev"]["volumes"][0]["target"] == "/home/dev/input"
 
@@ -4634,10 +4744,7 @@ class TestVerifiedBuildInstallers:
             "source $ZSH/oh-my-zsh.sh"
         )
         assert "themes.zip" not in dockerfile
-        assistant = (
-            Path(__file__).parents[1]
-            / "assistant/Dockerfile"
-        ).read_text()
+        assistant = (Path(__file__).parents[1] / "assistant/Dockerfile").read_text()
         packages = assistant.split("apt-get install", 1)[1].split("&&", 1)[0].split()
         assert "gpg" in packages
         assert "COPY install-claude.sh /tmp/install-claude.sh" in assistant
@@ -4662,12 +4769,7 @@ class TestVerifiedBuildInstallers:
 
     @pytest.mark.parametrize("filename", ["Dockerfile", "assistant/Dockerfile"])
     def test_no_remote_shell(self, filename):
-        self._assert_no_remote_shell(
-            (
-                Path(__file__).parents[1]
-                / filename
-            ).read_text()
-        )
+        self._assert_no_remote_shell((Path(__file__).parents[1] / filename).read_text())
 
     @pytest.mark.parametrize(
         "attack",

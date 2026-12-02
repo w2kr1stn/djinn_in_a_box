@@ -1314,10 +1314,13 @@ def test_host_confirmation_os_errors_keep_mappings(host_case, monkeypatch, failu
 
         monkeypatch.setattr(workflow_module, "publish_workflow_view", publish)
     result = _host_prepare(host_case, lambda review: True)
-    assert result.problems[0].identifier == {
-        "provision": "target-provisioning-failed",
-        "publish": "host-workflow-changed",
-    }[failure]
+    assert (
+        result.problems[0].identifier
+        == {
+            "provision": "target-provisioning-failed",
+            "publish": "host-workflow-changed",
+        }[failure]
+    )
     assert not (root / RUNTIME_MANIFEST_NAME).exists()
     assert not workflow_module.HOST_WORKFLOW_TRUST_FILE.exists()
 

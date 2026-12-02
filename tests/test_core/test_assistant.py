@@ -141,7 +141,10 @@ def installation(tmp_path, monkeypatch):
     )
     (project / "assistant").mkdir()
     for name in (
-        "Dockerfile", "entrypoint.sh", "install-opencode.sh", "install-claude.sh",
+        "Dockerfile",
+        "entrypoint.sh",
+        "install-opencode.sh",
+        "install-claude.sh",
         "audit-briefing.md",
     ):
         (project / "assistant" / name).write_bytes((real / "assistant" / name).read_bytes())
@@ -365,11 +368,14 @@ def test_invalid_pins_abort(installation, pin, name):
     assert f.docker.calls == []
 
 
-@pytest.mark.parametrize(("agent", "arg", "new_version"), [
-    ("claude", "CLAUDE_CODE_VERSION", "2.1.300"),
-    ("codex", "CODEX_VERSION", "0.161.0"),
-    ("opencode", "OPENCODE_VERSION", "1.18.40"),
-])
+@pytest.mark.parametrize(
+    ("agent", "arg", "new_version"),
+    [
+        ("claude", "CLAUDE_CODE_VERSION", "2.1.300"),
+        ("codex", "CODEX_VERSION", "0.161.0"),
+        ("opencode", "OPENCODE_VERSION", "1.18.40"),
+    ],
+)
 def test_record_version_reaches_agent_arg_and_fingerprint(installation, agent, arg, new_version):
     f = installation
     first = a.ensure_image(f.project, agent, "linux/amd64", "default")
@@ -386,11 +392,14 @@ def test_record_version_reaches_agent_arg_and_fingerprint(installation, agent, a
     assert len([argv for argv, _ in f.docker.calls if argv[1] == "buildx"]) == 2
 
 
-@pytest.mark.parametrize(("agent", "arg", "default"), [
-    ("claude", "CLAUDE_CODE_VERSION", "2.1.288"),
-    ("codex", "CODEX_VERSION", "0.160.0"),
-    ("opencode", "OPENCODE_VERSION", "1.18.34"),
-])
+@pytest.mark.parametrize(
+    ("agent", "arg", "default"),
+    [
+        ("claude", "CLAUDE_CODE_VERSION", "2.1.288"),
+        ("codex", "CODEX_VERSION", "0.160.0"),
+        ("opencode", "OPENCODE_VERSION", "1.18.34"),
+    ],
+)
 @pytest.mark.parametrize("local", ["equal", "lower"])
 def test_inert_record_keeps_agent_arg_and_fingerprint(installation, agent, arg, default, local):
     f = installation
@@ -411,9 +420,15 @@ def test_inert_record_keeps_agent_arg_and_fingerprint(installation, agent, arg, 
 def test_invalid_record_aborts_assistant_before_docker(installation, monkeypatch, failure):
     record = paths.AGENT_VERSIONS_FILE
     record.parent.mkdir(parents=True)
-    record.write_text({"toml": "[", "unknown": 'DOCKER_VERSION = "29.0.0"',
-                       "value": 'CLAUDE_CODE_VERSION = "beta"',
-                       "unselected": 'OPENCODE_VERSION = "1.2.3-beta"', "read": ""}[failure])
+    record.write_text(
+        {
+            "toml": "[",
+            "unknown": 'DOCKER_VERSION = "29.0.0"',
+            "value": 'CLAUDE_CODE_VERSION = "beta"',
+            "unselected": 'OPENCODE_VERSION = "1.2.3-beta"',
+            "read": "",
+        }[failure]
+    )
     if failure == "read":
         original = Path.open
 
