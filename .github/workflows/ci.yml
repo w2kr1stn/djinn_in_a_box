@@ -36,6 +36,9 @@ jobs:
       - name: Run Ruff
         run: uv run ruff check src/ tests/
 
+      - name: Check Ruff formatting
+        run: uv run ruff format --check src/ tests/
+
       - name: Lint shell scripts
         run: |
           shellcheck_files=()
