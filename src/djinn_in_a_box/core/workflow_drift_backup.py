@@ -71,11 +71,13 @@ def admit_backup_root(project_root: Path, config: AppConfig) -> BackupAdmission:
     ]
     protected.extend(
         (f"declared bind source {name}", Path(mount.source).expanduser())
-        for name, mount in config.mounts.items() if isinstance(mount, BindDeclaration)
+        for name, mount in config.mounts.items()
+        if isinstance(mount, BindDeclaration)
     )
     stamp = f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}-{os.getpid()}"
     admission = BackupAdmission(
-        home, home.joinpath(*_CHAIN, stamp),
+        home,
+        home.joinpath(*_CHAIN, stamp),
         tuple((name, canonical(root)) for name, root in protected),
     )
     admission.check_overlap(home.joinpath(*_CHAIN))

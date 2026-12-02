@@ -41,8 +41,13 @@ def tree(root: Path) -> dict:
         for name in [*dirs, *files]:
             path = Path(parent) / name
             entry = path.lstat()
-            value = (os.readlink(path) if path.is_symlink()
-                     else path.read_bytes() if stat.S_ISREG(entry.st_mode) else None)
+            value = (
+                os.readlink(path)
+                if path.is_symlink()
+                else path.read_bytes()
+                if stat.S_ISREG(entry.st_mode)
+                else None
+            )
             result[str(path.relative_to(root))] = (entry.st_mode, value)
     return result
 
@@ -61,6 +66,7 @@ def discard_case(tmp_path, monkeypatch):
     monkeypatch.delenv("XDG_STATE_HOME", raising=False)
     monkeypatch.delenv("DJINN_CONFIG_ROOT", raising=False)
     monkeypatch.setattr(pwd, "getpwuid", lambda uid: SimpleNamespace(pw_dir=str(home)))
+
     # Undo the legacy Compose fixture: exercise the real guard-created home chain.
     def runtime_root(*, create=False):
         root = home / ".local/state/djinn/runtime/git-agent"
@@ -74,8 +80,9 @@ def discard_case(tmp_path, monkeypatch):
     for module in (sync, workflow, command):
         monkeypatch.setattr(module, "load_config", lambda config_path=None: case.config)
     monkeypatch.setattr(command, "get_project_root", lambda: project)
-    monkeypatch.setattr(workflow, "workflow_image_compatible",
-                        lambda: WorkflowImageCompatibility.COMPATIBLE)
+    monkeypatch.setattr(
+        workflow, "workflow_image_compatible", lambda: WorkflowImageCompatibility.COMPATIBLE
+    )
     monkeypatch.setattr(workflow, "ensure_host_env", lambda config: None)
     monkeypatch.setattr(_lifecycle, "get_running_containers", lambda **kwargs: case.running)
     case.invoke = lambda: CliRunner().invoke(app, ["config", "sync", "--discard-target-drift"])
@@ -105,8 +112,10 @@ def roots(case):
 def _stamp_exists(case) -> bool:
     """The output names the backup directory exactly when the stamp directory exists."""
     workflow_drift = case.home / ".local/state/djinn/workflow-drift"
-    return workflow_drift.is_dir() and not workflow_drift.is_symlink() and any(
-        entry.is_dir() and not entry.is_symlink() for entry in workflow_drift.iterdir()
+    return (
+        workflow_drift.is_dir()
+        and not workflow_drift.is_symlink()
+        and any(entry.is_dir() and not entry.is_symlink() for entry in workflow_drift.iterdir())
     )
 
 
@@ -253,8 +262,11 @@ def test_precondition_refuses_without_workflow_writes(discard_case, monkeypatch,
     fd = None
     if state == "pending":
         fd = host_runtime.acquire_creation_lock(host_runtime.runtime_root(create=True))
-        monkeypatch.setattr(_lifecycle, "get_running_containers",
-                            lambda **kwargs: pytest.fail("probe preceded guard"))
+        monkeypatch.setattr(
+            _lifecycle,
+            "get_running_containers",
+            lambda **kwargs: pytest.fail("probe preceded guard"),
+        )
     elif state == "running":
         case.running = ["djinn-test"]
     else:
@@ -266,7 +278,10 @@ def test_precondition_refuses_without_workflow_writes(discard_case, monkeypatch,
             if state == "timeout":
                 raise subprocess.TimeoutExpired(argv, kwargs["timeout"])
             return subprocess.CompletedProcess(
-                argv, 1, "", "Cannot connect to the Docker daemon at unix:///var/run/docker.sock. "
+                argv,
+                1,
+                "",
+                "Cannot connect to the Docker daemon at unix:///var/run/docker.sock. "
                 "Is the docker daemon running?\n",
             )
 
@@ -288,8 +303,10 @@ def test_precondition_refuses_without_workflow_writes(discard_case, monkeypatch,
         assert "Restore Docker access before discarding target drift" in result.output
 
 
-@pytest.mark.parametrize("component", [".local", ".local/state", ".local/state/djinn",
-                                        ".local/state/djinn/workflow-drift"])
+@pytest.mark.parametrize(
+    "component",
+    [".local", ".local/state", ".local/state/djinn", ".local/state/djinn/workflow-drift"],
+)
 @pytest.mark.parametrize("kind", ["symlink", "foreign", "file"])
 def test_admission_unchanged_before_guard(discard_case, monkeypatch, component, kind):
     case = discard_case
@@ -340,8 +357,20 @@ def test_admission_private_mode_is_not_repaired(discard_case, component):
     assert tree(case.tmp) == before
 
 
-@pytest.mark.parametrize("kind", ["installation", "config", "shared", "local", "code", "sessions",
-                                   "bind", "config-ancestor", "zone-ancestor"])
+@pytest.mark.parametrize(
+    "kind",
+    [
+        "installation",
+        "config",
+        "shared",
+        "local",
+        "code",
+        "sessions",
+        "bind",
+        "config-ancestor",
+        "zone-ancestor",
+    ],
+)
 def test_overlap_admission_does_not_create_guard_state(discard_case, monkeypatch, kind):
     case = discard_case
     backup = case.home / ".local/state/djinn/workflow-drift"
@@ -360,6 +389,7 @@ def test_overlap_admission_does_not_create_guard_state(discard_case, monkeypatch
         (case.home / ".djinn/sessions").symlink_to(case.home, target_is_directory=True)
     elif kind == "bind":
         from djinn_in_a_box.config.declarations import BindDeclaration
+
         updates["mounts"] = {"data": BindDeclaration(source=str(case.home), target="/data")}
     elif kind == "config-ancestor":
         updates["config_root"] = case.home
@@ -393,8 +423,9 @@ def test_symlinked_passwd_home_and_umask_022(discard_case, monkeypatch):
         assert path.stat().st_mode & 0o777 == (0o700 if path.is_dir() else 0o600)
 
 
-@pytest.mark.parametrize("component", ["home", ".local", "state", "djinn", "workflow-drift",
-                                        "stamp", "config", "codex"])
+@pytest.mark.parametrize(
+    "component", ["home", ".local", "state", "djinn", "workflow-drift", "stamp", "config", "codex"]
+)
 def test_any_chain_fsync_failure_aborts_before_publish(discard_case, monkeypatch, component):
     case = discard_case
     drift(case)
@@ -405,8 +436,13 @@ def test_any_chain_fsync_failure_aborts_before_publish(discard_case, monkeypatch
     def fault(fd):
         path = Path(os.readlink(f"/proc/self/fd/{fd}"))
         is_stamp = path.parent.name == "workflow-drift"
-        matches = (path == case.home if component == "home" else is_stamp if component == "stamp"
-                   else path.name == component and path.is_relative_to(case.home))
+        matches = (
+            path == case.home
+            if component == "home"
+            else is_stamp
+            if component == "stamp"
+            else path.name == component and path.is_relative_to(case.home)
+        )
         if matches:
             hit.append(path)
             raise OSError("injected directory fsync failure")
@@ -512,9 +548,7 @@ def test_authorization_through_orchestration(discard_case, monkeypatch, change):
         if change == "omitted":
             kwargs["accept_drift"] = {}
         elif change == "mismatched":
-            kwargs["accept_drift"] = {
-                key: BackedUpState("wrong") for key in kwargs["accept_drift"]
-            }
+            kwargs["accept_drift"] = {key: BackedUpState("wrong") for key in kwargs["accept_drift"]}
         return deliver(*args, **kwargs)
 
     monkeypatch.setattr(workflow_drift_backup.BackupDirectories, "barrier", after_barrier)
@@ -538,7 +572,9 @@ def test_missing_and_retired_items(discard_case):
         "---\nname: demo\ndescription: A skill\n---\n\nSkill.\n"
     )
     assert workflow.prepare_config_workflow(
-        case.project, workflow.start_workflow_targets(case.config), require_compose_host_env=True,
+        case.project,
+        workflow.start_workflow_targets(case.config),
+        require_compose_host_env=True,
     ).success
     (case.runtime / "AGENTS.md").unlink()
     skill = case.runtime / "skills/demo/SKILL.md"
@@ -620,17 +656,16 @@ def test_canonical_authorization_through_orchestration(discard_case, monkeypatch
         elif change == "omitted":
             kwargs["accept_drift"] = {}
         else:
-            kwargs["accept_drift"] = {
-                key: BackedUpState("wrong") for key in kwargs["accept_drift"]
-            }
+            kwargs["accept_drift"] = {key: BackedUpState("wrong") for key in kwargs["accept_drift"]}
         return sync_config(*args, **kwargs)
 
     monkeypatch.setattr(workflow, "sync_config", altered)
     runtime = tree(case.config.config_root)
     result = case.invoke()
     assert result.exit_code == 1, (result.output, result.exception)
-    assert path.read_bytes() == (b"newer canonical edit\n" if change == "newer"
-                                 else b"canonical edit\n")
+    assert path.read_bytes() == (
+        b"newer canonical edit\n" if change == "newer" else b"canonical edit\n"
+    )
     assert tree(case.config.config_root) == runtime
     assert "config/opencode/AGENTS.md" in result.output
 
@@ -655,15 +690,34 @@ def test_retired_carrier_key_with_personal_neighbor(discard_case):
     script.parent.mkdir()
     script.write_text("print('ready')\n")
     carrier = case.project / "config/codex/hooks.json"
-    carrier.write_text(json.dumps({"hooks": {"Stop": [{"hooks": [{
-        "type": "command", "command": "python3 ~/.codex/hooks/ready_notify.py",
-    }]}]}}))
+    carrier.write_text(
+        json.dumps(
+            {
+                "hooks": {
+                    "Stop": [
+                        {
+                            "hooks": [
+                                {
+                                    "type": "command",
+                                    "command": "python3 ~/.codex/hooks/ready_notify.py",
+                                }
+                            ]
+                        }
+                    ]
+                }
+            }
+        )
+    )
     assert workflow.prepare_config_workflow(
-        case.project, workflow.start_workflow_targets(case.config), require_compose_host_env=True,
+        case.project,
+        workflow.start_workflow_targets(case.config),
+        require_compose_host_env=True,
     ).success
     runtime = case.runtime / "hooks.json"
-    edited = {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "echo edit"}]}]},
-              "personal": {"keep": True}}
+    edited = {
+        "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "echo edit"}]}]},
+        "personal": {"keep": True},
+    }
     runtime.write_text(json.dumps(edited))
     original = runtime.read_bytes()
     script.unlink()
@@ -676,8 +730,10 @@ def test_retired_carrier_key_with_personal_neighbor(discard_case):
     assert not (case.runtime / "hooks/ready_notify.py").exists()
 
 
-@pytest.mark.parametrize("race", ["alias", "moved-parent", "moved-workflow", "moved-stamp",
-                                  "private-mode", "foreign-owner"])
+@pytest.mark.parametrize(
+    "race",
+    ["alias", "moved-parent", "moved-workflow", "moved-stamp", "private-mode", "foreign-owner"],
+)
 def test_descriptor_walk_rechecks_after_admission(discard_case, monkeypatch, race):
     case = discard_case
     drift(case)
@@ -773,8 +829,9 @@ def test_new_backup_entries_fsync_parent_immediately(discard_case, monkeypatch):
 
 def test_shared_running_check_forwards_prefix(monkeypatch):
     calls = []
-    monkeypatch.setattr(_lifecycle, "get_running_containers",
-                        lambda **kwargs: calls.append(kwargs) or [])
+    monkeypatch.setattr(
+        _lifecycle, "get_running_containers", lambda **kwargs: calls.append(kwargs) or []
+    )
     _lifecycle.guard_no_containers_running("discarding target drift", prefix="djinn-test-only")
     assert calls == [{"prefix": "djinn-test-only"}]
 
@@ -824,5 +881,6 @@ def test_stamps_are_not_reused(discard_case, monkeypatch):
     result = case.invoke()
     assert result.exit_code == 1, result.output
     assert roots(case) == before
-    assert tree(admission.path) == {"keep": ((admission.path / "keep").stat().st_mode,
-                                           b"previous backup\n")}
+    assert tree(admission.path) == {
+        "keep": ((admission.path / "keep").stat().st_mode, b"previous backup\n")
+    }

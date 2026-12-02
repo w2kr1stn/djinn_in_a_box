@@ -106,8 +106,11 @@ def test_restore_refused_items_skip_extraction_and_hardening_and_continue(
         patch.object(backup_module, "BACKUPS_DIR", backups),
         patch.object(docker, "clear_directory", side_effect=clear),
         patch.object(docker, "_run_captured", wraps=docker._run_captured) as extract,
-        patch.object(backup_module, "_harden_restored_sync_directories",
-                     wraps=backup_module._harden_restored_sync_directories) as harden,
+        patch.object(
+            backup_module,
+            "_harden_restored_sync_directories",
+            wraps=backup_module._harden_restored_sync_directories,
+        ) as harden,
     ):
         result = runner.invoke(app, ["restore"], input="y\n")
     assert result.exit_code == 1, result.output
@@ -164,8 +167,11 @@ def test_backup_restore_guard_filesystem_failure_exits_cleanly(
         state.write_bytes(b"state file")
         refused = state
     else:
-        refused = (hostctl.state_root() / "control.lock" if failure == "control-lock"
-                   else runtime / "creator.lock")
+        refused = (
+            hostctl.state_root() / "control.lock"
+            if failure == "control-lock"
+            else runtime / "creator.lock"
+        )
         refused.symlink_to(outside)
     fds = len(os.listdir("/proc/self/fd"))
     with (
@@ -227,8 +233,9 @@ def test_restore_hardening_failure_is_failed_item_and_continues(
         patch.object(backup_module, "load_config", return_value=config),
         patch.object(_lifecycle, "get_running_containers", return_value=[]),
         patch.object(backup_module, "BACKUPS_DIR", backups),
-        patch.object(backup_module, "_harden_restored_sync_directories",
-                     side_effect=harden) as secure,
+        patch.object(
+            backup_module, "_harden_restored_sync_directories", side_effect=harden
+        ) as secure,
     ):
         result = runner.invoke(app, ["restore"], input="y\n")
     assert result.exit_code == 1, result.output
@@ -429,8 +436,9 @@ def test_backup_restore_hold_lifecycle_guards_through_last_host_step(
         patch.object(backup_module, "BACKUPS_DIR", backups),
         patch.object(backup_module.shutil, "rmtree", side_effect=cleanup),
     ):
-        result = runner.invoke(app, ["backup", "--no-encrypt"] if command == "backup"
-                               else ["restore"], input="y\n")
+        result = runner.invoke(
+            app, ["backup", "--no-encrypt"] if command == "backup" else ["restore"], input="y\n"
+        )
     assert result.exit_code == 0, result.output
     assert probes == ["running-check", "last-host-step"]
     descriptor = host_runtime.acquire_creation_lock(runtime)
@@ -459,10 +467,14 @@ def test_backup_restore_held_lock_precedes_every_host_path_step(
             patch.object(backup_module, "BACKUPS_DIR", backups),
         ):
             if held == "control":
-                monkeypatch.setattr(hostctl, "control_guard",
-                                    lambda: (_ for _ in ()).throw(hostctl.HostctlError("busy")))
-            result = runner.invoke(app, ["backup", "--no-encrypt"] if command == "backup"
-                                   else ["restore"], input="y\n")
+                monkeypatch.setattr(
+                    hostctl,
+                    "control_guard",
+                    lambda: (_ for _ in ()).throw(hostctl.HostctlError("busy")),
+                )
+            result = runner.invoke(
+                app, ["backup", "--no-encrypt"] if command == "backup" else ["restore"], input="y\n"
+            )
         assert result.exit_code == 1, result.output
         message = "creation is pending" if held == "creator" else "busy"
         assert message in result.output
@@ -478,26 +490,57 @@ def test_backup_restore_held_lock_precedes_every_host_path_step(
 @pytest.mark.parametrize(
     ("selection", "expected_volumes", "expected_sync"),
     [
-        ("default", {"djinn-opencode-data", "djinn-packages", "djinn-journal"},
-         {"claude", "codex", "opencode", "gh", "age", "repo-dotfiles"}),
+        (
+            "default",
+            {"djinn-opencode-data", "djinn-packages", "djinn-journal"},
+            {"claude", "codex", "opencode", "gh", "age", "repo-dotfiles"},
+        ),
         ("data", {"djinn-opencode-data", "djinn-packages", "djinn-journal"}, set()),
-        ("cache", {"djinn-agent-docker", "djinn-uv-cache",
-                   "djinn-tools-cache", "djinn-scratch"}, set()),
-        ("combined", {"djinn-opencode-data", "djinn-packages", "djinn-journal", "djinn-uv-cache",
-                      "djinn-tools-cache", "djinn-scratch", "djinn-agent-docker"},
-         {"claude", "codex", "opencode", "gh", "age", "repo-dotfiles"}),
+        (
+            "cache",
+            {"djinn-agent-docker", "djinn-uv-cache", "djinn-tools-cache", "djinn-scratch"},
+            set(),
+        ),
+        (
+            "combined",
+            {
+                "djinn-opencode-data",
+                "djinn-packages",
+                "djinn-journal",
+                "djinn-uv-cache",
+                "djinn-tools-cache",
+                "djinn-scratch",
+                "djinn-agent-docker",
+            },
+            {"claude", "codex", "opencode", "gh", "age", "repo-dotfiles"},
+        ),
         ("credentials", set(), {"claude", "codex", "opencode", "gh", "age"}),
         ("repo-dotfiles", set(), {"repo-dotfiles"}),
-        ("unplugged-bind", {"djinn-opencode-data", "djinn-packages", "djinn-journal"},
-         {"claude", "codex", "opencode", "gh", "age", "repo-dotfiles"}),
+        (
+            "unplugged-bind",
+            {"djinn-opencode-data", "djinn-packages", "djinn-journal"},
+            {"claude", "codex", "opencode", "gh", "age", "repo-dotfiles"},
+        ),
         ("none", set(), set()),
     ],
-    ids=["default", "data", "cache", "combined", "credentials", "repo-dotfiles",
-         "unplugged-bind", "none"],
+    ids=[
+        "default",
+        "data",
+        "cache",
+        "combined",
+        "credentials",
+        "repo-dotfiles",
+        "unplugged-bind",
+        "none",
+    ],
 )
 def test_declared_backup_categories(
-    selection: str, expected_volumes: set[str], expected_sync: set[str],
-    declared_app_config: AppConfig, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    selection: str,
+    expected_volumes: set[str],
+    expected_sync: set[str],
+    declared_app_config: AppConfig,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     config = declared_app_config
     if selection == "unplugged-bind":
@@ -508,16 +551,28 @@ def test_declared_backup_categories(
     original = {category: list(names) for category, names in VOLUME_CATEGORIES.items()}
     snapshot = volume_categories(config)
     assert snapshot == {
-        "cache": ["djinn-agent-docker", "djinn-uv-cache", "djinn-tools-cache",
-                  "djinn-vscode-server", "djinn-scratch"],
-        "data": ["djinn-opencode-data", "djinn-vscode-workspaces", "djinn-packages",
-                 "djinn-journal"],
+        "cache": [
+            "djinn-agent-docker",
+            "djinn-uv-cache",
+            "djinn-tools-cache",
+            "djinn-vscode-server",
+            "djinn-scratch",
+        ],
+        "data": [
+            "djinn-opencode-data",
+            "djinn-vscode-workspaces",
+            "djinn-packages",
+            "djinn-journal",
+        ],
         "none": ["djinn-desktop-dbus", "djinn-desktop-audio", "djinn-worker"],
     }
     snapshot["data"].clear()
     assert original == VOLUME_CATEGORIES
     assert volume_categories(config)["data"] == [
-        "djinn-opencode-data", "djinn-vscode-workspaces", "djinn-packages", "djinn-journal",
+        "djinn-opencode-data",
+        "djinn-vscode-workspaces",
+        "djinn-packages",
+        "djinn-journal",
     ]
     assert volume_categories() == original
 
@@ -533,7 +588,8 @@ def test_declared_backup_categories(
 
     backups_dir = tmp_path / "backups"
     selected = {
-        "default": [], "unplugged-bind": [],
+        "default": [],
+        "unplugged-bind": [],
         "combined": ["data", "cache", "credentials", "repo-dotfiles"],
     }.get(selection, [selection])
     args = ["backup", "--no-encrypt"]
@@ -542,9 +598,14 @@ def test_declared_backup_categories(
     with (
         patch.object(backup_module, "load_config", return_value=config) as load,
         patch.object(_lifecycle, "get_running_containers", return_value=[]),
-        patch("djinn_in_a_box.core.docker.volume_exists", side_effect=lambda name: name not in {
-            "djinn-vscode-server", "djinn-vscode-workspaces",
-        }),
+        patch(
+            "djinn_in_a_box.core.docker.volume_exists",
+            side_effect=lambda name: name
+            not in {
+                "djinn-vscode-server",
+                "djinn-vscode-workspaces",
+            },
+        ),
         patch.object(backup_module, "backup_volume", side_effect=write_volume) as volumes,
         patch.object(backup_module, "backup_sync_path", side_effect=write_sync) as sync,
         patch.object(backup_module, "BACKUPS_DIR", backups_dir),
@@ -566,8 +627,12 @@ def test_declared_backup_categories(
     with tarfile.open(next(backups_dir.glob("*.tar.gz"))) as outer:
         members = {member.name for member in outer.getmembers() if member.isfile()}
     assert members == {
-        (f"declared-volumes/{name}.tar.gz" if name in {"djinn-journal", "djinn-scratch"}
-         else f"{name}.tar.gz") for name in expected_volumes
+        (
+            f"declared-volumes/{name}.tar.gz"
+            if name in {"djinn-journal", "djinn-scratch"}
+            else f"{name}.tar.gz"
+        )
+        for name in expected_volumes
     } | {f"djinn-sync-{name}.tar.gz" for name in expected_sync}
     assert not (tmp_path / "unplugged").exists()
     assert (tmp_path / "external" / ".drive-ready").is_file()
@@ -577,37 +642,85 @@ def test_declared_backup_categories(
 @pytest.mark.parametrize(
     ("case", "members", "mounts", "expected_volumes", "expected_sync", "skipped"),
     [
-        ("desktop-runtime", ["djinn-desktop-dbus.tar.gz", "djinn-desktop-audio.tar.gz",
-                              "declared-volumes/djinn-desktop-audio.tar.gz"],
-         {}, set(), set(), set()),
+        (
+            "desktop-runtime",
+            [
+                "djinn-desktop-dbus.tar.gz",
+                "djinn-desktop-audio.tar.gz",
+                "declared-volumes/djinn-desktop-audio.tar.gz",
+            ],
+            {},
+            set(),
+            set(),
+            set(),
+        ),
         ("data", ["declared-volumes/djinn-journal.tar.gz"], {}, {"djinn-journal"}, set(), set()),
         ("cache", ["declared-volumes/djinn-scratch.tar.gz"], {}, {"djinn-scratch"}, set(), set()),
-        ("sync-project", ["declared-volumes/djinn-sync-project.tar.gz"],
-         {"sync-project": "data"}, {"djinn-sync-project"}, set(), set()),
-        ("changed-category", ["declared-volumes/djinn-journal.tar.gz"],
-         {"journal": "cache"}, {"djinn-journal"}, set(), set()),
+        (
+            "sync-project",
+            ["declared-volumes/djinn-sync-project.tar.gz"],
+            {"sync-project": "data"},
+            {"djinn-sync-project"},
+            set(),
+            set(),
+        ),
+        (
+            "changed-category",
+            ["declared-volumes/djinn-journal.tar.gz"],
+            {"journal": "cache"},
+            {"djinn-journal"},
+            set(),
+            set(),
+        ),
         ("none", ["declared-volumes/djinn-worker.tar.gz"], {}, set(), set(), {"djinn-worker"}),
         ("removed", ["declared-volumes/djinn-removed.tar.gz"], {}, set(), set(), {"djinn-removed"}),
-        ("built-in", ["djinn-opencode-data.tar.gz", "djinn-packages.tar.gz",
-                       "djinn-sync-codex.tar.gz"], {},
-         {"djinn-opencode-data", "djinn-packages"}, {"codex"}, set()),
-        ("sync-claude-pair", ["djinn-sync-claude.tar.gz",
-                             "declared-volumes/djinn-sync-claude.tar.gz"],
-         {"sync-claude": "none"}, set(), {"claude"}, {"djinn-sync-claude"}),
+        (
+            "built-in",
+            ["djinn-opencode-data.tar.gz", "djinn-packages.tar.gz", "djinn-sync-codex.tar.gz"],
+            {},
+            {"djinn-opencode-data", "djinn-packages"},
+            {"codex"},
+            set(),
+        ),
+        (
+            "sync-claude-pair",
+            ["djinn-sync-claude.tar.gz", "declared-volumes/djinn-sync-claude.tar.gz"],
+            {"sync-claude": "none"},
+            set(),
+            {"claude"},
+            {"djinn-sync-claude"},
+        ),
     ],
-    ids=["desktop-runtime", "data", "cache", "sync-project", "changed-category", "none", "removed",
-         "built-in", "sync-claude-pair"],
+    ids=[
+        "desktop-runtime",
+        "data",
+        "cache",
+        "sync-project",
+        "changed-category",
+        "none",
+        "removed",
+        "built-in",
+        "sync-claude-pair",
+    ],
 )
 def test_declared_volume_restore_namespace(
-    case: str, members: list[str], mounts: dict[str, str], expected_volumes: set[str],
-    expected_sync: set[str], skipped: set[str], declared_app_config: AppConfig,
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    case: str,
+    members: list[str],
+    mounts: dict[str, str],
+    expected_volumes: set[str],
+    expected_sync: set[str],
+    skipped: set[str],
+    declared_app_config: AppConfig,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.delenv("DJINN_CONFIG_ROOT", raising=False)
     data = declared_app_config.model_dump()
     for name, category in mounts.items():
         data["mounts"][name] = {
-            "volume": True, "target": f"/home/dev/{name}", "backup": category,
+            "volume": True,
+            "target": f"/home/dev/{name}",
+            "backup": category,
         }
     config = AppConfig.model_validate(data)
     if case == "sync-project":
@@ -626,8 +739,11 @@ def test_declared_volume_restore_namespace(
         patch.object(_lifecycle, "get_running_containers", return_value=[]),
         patch.object(backup_module, "BACKUPS_DIR", backups_dir),
         patch.object(backup_module, "restore_volume", return_value=RunResult(0)) as volume,
-        patch.object(backup_module, "restore_sync_path",
-                     return_value=SyncRestoreResult(0, extraction_admitted=True)) as sync,
+        patch.object(
+            backup_module,
+            "restore_sync_path",
+            return_value=SyncRestoreResult(0, extraction_admitted=True),
+        ) as sync,
     ):
         result = runner.invoke(app, ["restore"], input="y\n")
     assert result.exit_code == 0, (case, result.output)
@@ -1003,9 +1119,7 @@ class TestBackupCommand:
                 backup_module.backup()
             assert exc_info.value.exit_code == 1
 
-    def test_backup_with_categories_flag(
-        self, tmp_path: Path, mock_app_config: AppConfig
-    ) -> None:
+    def test_backup_with_categories_flag(self, tmp_path: Path, mock_app_config: AppConfig) -> None:
         staging_dir = tmp_path / "staging"
         staging_dir.mkdir()
         backups_dir = tmp_path / "backups"
@@ -2345,8 +2459,12 @@ def test_restore_unreadable_sync_root_and_child_hardens_and_continues(
     with tarfile.open(inner_path, "w:gz") as inner:
         inner.add(tmp_path / "restored.txt", arcname="blocked/nested/restored.txt")
         inner.add(tmp_path / "restored.txt", arcname="later/restored.txt")
-        for name, mode in ((".", 0o000), ("blocked", 0o000), ("blocked/nested", 0o755),
-                           ("later", 0o755)):
+        for name, mode in (
+            (".", 0o000),
+            ("blocked", 0o000),
+            ("blocked/nested", 0o755),
+            ("later", 0o755),
+        ):
             directory = tarfile.TarInfo(name)
             directory.type = tarfile.DIRTYPE
             directory.mode = mode
@@ -2356,8 +2474,13 @@ def test_restore_unreadable_sync_root_and_child_hardens_and_continues(
             inner_path = tmp_path / f"djinn-sync-{name}.tar.gz"
             outer.add(inner_path, arcname=inner_path.name)
     monkeypatch.delenv("DJINN_CONFIG_ROOT", raising=False)
-    directories = [root / "claude", root / "claude/blocked", root / "claude/blocked/nested",
-                   root / "claude/later", root / "codex"]
+    directories = [
+        root / "claude",
+        root / "claude/blocked",
+        root / "claude/blocked/nested",
+        root / "claude/later",
+        root / "codex",
+    ]
     real_chmod = os.chmod
     archived_modes: dict[Path, int] = {}
 
@@ -2379,7 +2502,8 @@ def test_restore_unreadable_sync_root_and_child_hardens_and_continues(
         assert archived_modes == {root / "claude": 0o000, root / "claude/blocked": 0o000}
         assert all(directory.stat().st_mode & 0o777 == 0o700 for directory in directories)
         for path in (
-            root / "claude/blocked/nested/restored.txt", root / "claude/later/restored.txt",
+            root / "claude/blocked/nested/restored.txt",
+            root / "claude/later/restored.txt",
             root / "codex/restored.txt",
         ):
             assert path.read_bytes() == b"restored bytes"
@@ -2405,13 +2529,17 @@ def test_default_backup_excludes_postmortem_records(tmp_path, monkeypatch):
     monkeypatch.setattr(post_mortem, "records_root", lambda **kw: root)
     monkeypatch.setattr(docker, "get_config_root", lambda *a: config_root)
     monkeypatch.setattr(backup_module, "get_existing_volumes_by_category", lambda *a: [])
-    monkeypatch.setattr(backup_module, "get_existing_sync_paths_by_category",
-                        docker.get_existing_sync_paths_by_category)
+    monkeypatch.setattr(
+        backup_module,
+        "get_existing_sync_paths_by_category",
+        docker.get_existing_sync_paths_by_category,
+    )
     _, paths = backup_module._collect_items(["credentials", "repo-dotfiles", "data"])
     assert paths
     assert all(not root.is_relative_to(path) and not path.is_relative_to(root) for path in paths)
     assert set(paths) == {
-        config_root / name for category in ("credentials", "repo-dotfiles", "data")
+        config_root / name
+        for category in ("credentials", "repo-dotfiles", "data")
         for name in SYNC_PATHS.get(category, [])
     }
 

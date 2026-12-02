@@ -71,26 +71,20 @@ def test_run_headless_agent_builds_and_executes_typed_request(
         json_output=True,
         docker_mode=DockerMode.DIRECT,
         firewall=True,
-        resolved_mounts=(
-            ContainerMount(tmp_path, Path(f"/home/dev/mount/{tmp_path.name}")),
-        ),
+        resolved_mounts=(ContainerMount(tmp_path, Path(f"/home/dev/mount/{tmp_path.name}")),),
         timeout=120,
         on_ready=ready.append,
     )
 
     assert result is runner_mocks["result"]
-    assert ready == [
-        (ContainerMount(tmp_path, Path(f"/home/dev/mount/{tmp_path.name}")),)
-    ]
+    assert ready == [(ContainerMount(tmp_path, Path(f"/home/dev/mount/{tmp_path.name}")),)]
     compose = runner_mocks["compose"]
     compose.assert_called_once()
     assert compose.call_args.args[0] is runner_mocks["app_config"]
     options = compose.call_args.args[1]
     assert options.docker_mode is DockerMode.DIRECT
     assert options.firewall_enabled is True
-    assert options.mounts == (
-        ContainerMount(tmp_path, Path(f"/home/dev/mount/{tmp_path.name}")),
-    )
+    assert options.mounts == (ContainerMount(tmp_path, Path(f"/home/dev/mount/{tmp_path.name}")),)
     assert "--model configured-model" in compose.call_args.kwargs["command"]
     assert "--sandbox read-only" in compose.call_args.kwargs["command"]
     assert "--json" in compose.call_args.kwargs["command"]
@@ -214,8 +208,6 @@ def test_headless_config_carries_declarations(tmp_path, monkeypatch):
     monkeypatch.setattr(agent_runner, "load_agents", lambda: {"codex": AgentConfig(binary="codex")})
     for name in (
         "get_shell_mount_args",
-
-
         "get_sops_age_key_mount_args",
     ):
         monkeypatch.setattr(docker, name, lambda *args: [])
@@ -272,14 +264,22 @@ def test_runner_checks_allowlist_inputs_before_ready_and_launch(runner_mocks, mo
     if allow:
         with pytest.raises(EgressSpecificationError, match="ZDOTDIR"):
             run_headless_agent(
-                "codex", "inspect", egress=plan_egress(["8.8.8.8"]),
-                resolved_mounts=(), app_config=config, on_ready=ready,
+                "codex",
+                "inspect",
+                egress=plan_egress(["8.8.8.8"]),
+                resolved_mounts=(),
+                app_config=config,
+                on_ready=ready,
             )
         ready.assert_not_called()
         runner_mocks["compose"].assert_not_called()
     else:
         run_headless_agent(
-            "codex", "inspect", resolved_mounts=(), app_config=config, on_ready=ready,
+            "codex",
+            "inspect",
+            resolved_mounts=(),
+            app_config=config,
+            on_ready=ready,
         )
         ready.assert_called_once_with(())
         runner_mocks["compose"].assert_called_once()

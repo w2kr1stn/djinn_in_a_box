@@ -169,8 +169,7 @@ def _is_named_color_style_literal(value: str) -> bool:
     if not any(token in NAMED_COLOR_STYLE_TOKENS for token in tokens):
         return False
     return all(
-        token in NAMED_COLOR_STYLE_TOKENS or token in RICH_STYLE_MODIFIER_TOKENS
-        for token in tokens
+        token in NAMED_COLOR_STYLE_TOKENS or token in RICH_STYLE_MODIFIER_TOKENS for token in tokens
     )
 
 

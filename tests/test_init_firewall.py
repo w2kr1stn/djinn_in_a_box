@@ -20,9 +20,9 @@ def test_debian_registry_allowed():
 
 
 def test_allowlist_excludes_google_and_keeps_supported_api_hosts() -> None:
-    script = (
-        Path(__file__).resolve().parents[1] / "scripts" / "init-firewall.sh"
-    ).read_text(encoding="utf-8")
+    script = (Path(__file__).resolve().parents[1] / "scripts" / "init-firewall.sh").read_text(
+        encoding="utf-8"
+    )
     array = re.search(r"(?ms)^ALLOWED_DOMAINS=\((.*?)^\)", script)
     assert array is not None
     entries = "\n".join(line.split("#", 1)[0] for line in array.group(1).splitlines())
@@ -33,9 +33,9 @@ def test_allowlist_excludes_google_and_keeps_supported_api_hosts() -> None:
 
 
 def test_sign_in_token_hosts_match_bundled_clis() -> None:
-    script = (
-        Path(__file__).resolve().parents[1] / "scripts" / "init-firewall.sh"
-    ).read_text(encoding="utf-8")
+    script = (Path(__file__).resolve().parents[1] / "scripts" / "init-firewall.sh").read_text(
+        encoding="utf-8"
+    )
     array = re.search(r"(?ms)^ALLOWED_DOMAINS=\((.*?)^\)", script)
     assert array is not None
     body = array.group(1)

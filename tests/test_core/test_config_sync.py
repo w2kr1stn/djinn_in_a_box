@@ -155,7 +155,9 @@ def test_each_source_delivers_one_global_instruction_file(
         runtime = tmp_path / f"host-{tool}"
         runtime.mkdir()
         published = prepare_config_workflow(
-            project, (WorkflowDeliveryTarget(tool, runtime),), config_path=config_path,
+            project,
+            (WorkflowDeliveryTarget(tool, runtime),),
+            config_path=config_path,
             confirm_host_workflow=lambda review: True,
         )
         assert published.success

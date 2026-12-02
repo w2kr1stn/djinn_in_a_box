@@ -37,9 +37,13 @@ def dev(owner, running=True, identifier="dev-id"):
     return {
         "Id": identifier,
         "State": {
-            "Running": running, "Status": "running" if running else "exited",
-            "ExitCode": 0 if running else 137, "OOMKilled": False, "Error": "",
-            "StartedAt": "run-a", "FinishedAt": "" if running else "finish-a",
+            "Running": running,
+            "Status": "running" if running else "exited",
+            "ExitCode": 0 if running else 137,
+            "OOMKilled": False,
+            "Error": "",
+            "StartedAt": "run-a",
+            "FinishedAt": "" if running else "finish-a",
         },
         "Config": {
             "Labels": {
@@ -189,11 +193,7 @@ def test_cleanup_uses_generation_ids_and_consumers(fake_owner, condition, monkey
     except GitSSHError:
         assert condition == "unknown"
     mutations = [c for c in calls(log) if c[0] in {"rm", "stop", "volume"}]
-    assert mutations == (
-        [["rm", "-f", "agent-id"]]
-        if condition == "owned"
-        else []
-    )
+    assert mutations == ([["rm", "-f", "agent-id"]] if condition == "owned" else [])
     assert ("agent-id" in json.loads(objects.read_text())) == (condition != "owned")
 
 
@@ -222,8 +222,6 @@ def test_clean_removes_dev_before_helpers_and_joins_outside_guard(fake_owner, mo
         assert ["rm", "-f", "dev-id"] in calls(log)
         assert not (owner.root / "state.json").exists()
         owner.observer.wait(timeout=5)
-
-
 
 
 def test_creator_guard_survives_observer_failure_before_dev(fake_owner):
@@ -368,10 +366,19 @@ def cleanup_inventory(
     helper["Config"]["Labels"]["com.docker.compose.service"] = service
     owner.resources[service] = {"id": "helper-id", "service": service}
     state = {
-        "generation": owner.generation, "container_name": "djinn", "dev_id": "dev-id",
-        "resources": owner.resources, "volumes": [], "keys": [], "git_enabled": False,
-        "agent_pid": -1, "agent_token": "", "observer_pid": -1, "observer_token": "",
-        "creator_pid": os.getpid(), "creator_token": host_runtime.process_token(os.getpid()),
+        "generation": owner.generation,
+        "container_name": "djinn",
+        "dev_id": "dev-id",
+        "resources": owner.resources,
+        "volumes": [],
+        "keys": [],
+        "git_enabled": False,
+        "agent_pid": -1,
+        "agent_token": "",
+        "observer_pid": -1,
+        "observer_token": "",
+        "creator_pid": os.getpid(),
+        "creator_token": host_runtime.process_token(os.getpid()),
     }
     host_runtime.save_state(root, state)
     data = {"helper-id": helper}
@@ -413,7 +420,9 @@ def observe_ticks(owner, binary, monkeypatch, transition, *, ticks=2):
     (owner.root / "loaded").touch()
     try:
         host_runtime.observe(
-            owner.root, host_runtime.acquire_creation_lock(owner.root), str(binary),
+            owner.root,
+            host_runtime.acquire_creation_lock(owner.root),
+            str(binary),
             post_mortem.records_root(create=False),
         )
     finally:
@@ -427,9 +436,14 @@ def observe_ticks(owner, binary, monkeypatch, transition, *, ticks=2):
 def test_record_published_before_first_mutation(fake_owner, monkeypatch, route):
     config, binary, _, log = fake_owner
     owner = cleanup_inventory(fake_owner, dev_running=False)
-    behavior(fake_owner, record={
-        "trigger": route, "generation": "mine", "ids": ["dev-id", "helper-id"],
-    })
+    behavior(
+        fake_owner,
+        record={
+            "trigger": route,
+            "generation": "mine",
+            "ids": ["dev-id", "helper-id"],
+        },
+    )
     if route == "start-reclaim":
         config = config.model_copy(update={"git": GitConfig()})
         with host_runtime.git_runtime(config, "djinn"):
@@ -465,9 +479,14 @@ def test_cleanup_subject_episodes(fake_owner, condition):
             data["helper-id"]["State"].update(StartedAt="run-b", FinishedAt="finish-b")
     objects.write_text(json.dumps(data))
     if condition == "restarted":
-        behavior(fake_owner, record={
-            "trigger": "runtime-close", "generation": "mine", "ids": ["helper-id"],
-        })
+        behavior(
+            fake_owner,
+            record={
+                "trigger": "runtime-close",
+                "generation": "mine",
+                "ids": ["helper-id"],
+            },
+        )
     else:
         behavior(fake_owner, no_record=True)
     owner.close()
@@ -508,8 +527,10 @@ def test_record_hook_follows_ownership_preflight(fake_owner, monkeypatch, bounda
 def test_cleanup_verified_outcome_retry(fake_owner, monkeypatch, target, outcome):
     _, binary, objects, log = fake_owner
     owner = cleanup_inventory(
-        fake_owner, service="agent-docker" if target == "stop" else "audio-helper",
-        helper_running=True, dev_running=True if target == "dev-rm" else None,
+        fake_owner,
+        service="agent-docker" if target == "stop" else "audio-helper",
+        helper_running=True,
+        dev_running=True if target == "dev-rm" else None,
     )
     identity = "dev-id" if target == "dev-rm" else "helper-id"
     argv = ["stop", "-t", "20", identity] if target == "stop" else ["rm", "-f", identity]
@@ -573,8 +594,10 @@ def test_companion_stop_success_marks_before_rm(fake_owner):
 def test_successful_removal_needs_no_marker(fake_owner, target):
     _, binary, _, _ = fake_owner
     owner = cleanup_inventory(
-        fake_owner, service="agent-docker" if target == "stopped-companion" else "audio-helper",
-        dev_running=True if target == "dev" else None, helper_running=target == "resource",
+        fake_owner,
+        service="agent-docker" if target == "stopped-companion" else "audio-helper",
+        dev_running=True if target == "dev" else None,
+        helper_running=target == "resource",
     )
     assert host_runtime.cleanup_owned(owner.root, "mine", str(binary), terminate_dev=True)
     assert markers() == {}
@@ -587,8 +610,10 @@ def test_diagnostics_failure_preserves_cleanup_result(fake_owner, monkeypatch, f
     owner = cleanup_inventory(fake_owner, service="agent-docker", helper_running=True)
     if failed:
         behavior(fake_owner, failure={"argv": ["stop", "-t", "20", "helper-id"], "running": False})
+
     def broken(*args, **kwargs):
         raise RuntimeError("diagnostic failure")
+
     monkeypatch.setattr(post_mortem, "record" if fault == "record" else "mark_terminated", broken)
     if failed:
         with pytest.raises(GitSSHError, match="^operation refused$"):
@@ -610,9 +635,15 @@ def test_removal_deadline_and_context(fake_owner, monkeypatch, site, expired):
     kind = "container"
     if "volume" in site:
         identity, kind = "runtime-volume", "volume"
-        data = {identity: {"Name": identity, "Labels": {
-            host_runtime.GENERATION_LABEL: "mine", "com.docker.compose.project": "djinn-in-a-box",
-        }}}
+        data = {
+            identity: {
+                "Name": identity,
+                "Labels": {
+                    host_runtime.GENERATION_LABEL: "mine",
+                    "com.docker.compose.project": "djinn-in-a-box",
+                },
+            }
+        }
         state["resources"], state["volumes"] = {}, [identity]
     elif site == "dev":
         data.pop("helper-id")
@@ -621,6 +652,7 @@ def test_removal_deadline_and_context(fake_owner, monkeypatch, site, expired):
     host_runtime.save_state(owner.root, state)
     execute = subprocess.run
     removals = []
+
     def run(argv, **kwargs):
         assert kwargs.get("stdin") is subprocess.DEVNULL
         if argv[1] == "rm" or argv[1:3] == ["volume", "rm"]:
@@ -632,7 +664,9 @@ def test_removal_deadline_and_context(fake_owner, monkeypatch, site, expired):
             if expired:
                 raise subprocess.TimeoutExpired(argv, kwargs["timeout"])
         return execute(argv, **kwargs)
+
     monkeypatch.setattr(subprocess, "run", run)
+
     def remove():
         if site == "discard-volume":
             owner.discard_volume(identity)
@@ -642,6 +676,7 @@ def test_removal_deadline_and_context(fake_owner, monkeypatch, site, expired):
             return host_runtime.cleanup_owned(
                 owner.root, "mine", str(binary), terminate_dev=True, incident="probe"
             )
+
     if expired:
         with pytest.raises(GitSSHError) as caught:
             remove()
@@ -665,12 +700,19 @@ def test_removal_deadline_and_context(fake_owner, monkeypatch, site, expired):
 def test_observer_stop_verified_outcomes(fake_owner, monkeypatch, site, outcome):
     _, binary, objects, log = fake_owner
     owner = cleanup_inventory(
-        fake_owner, service="audio-helper" if site == "helper" else "agent-docker",
-        helper_running=outcome != "already-stopped", dev_running=True,
+        fake_owner,
+        service="audio-helper" if site == "helper" else "agent-docker",
+        helper_running=outcome != "already-stopped",
+        dev_running=True,
     )
     identity = "dev-id" if site == "resume-dev" else "helper-id"
-    argv = (["stop", "-t", "3", identity] if site == "resume-dev" else
-            ["stop", "-t", "20", identity] if site == "companion" else ["stop", identity])
+    argv = (
+        ["stop", "-t", "3", identity]
+        if site == "resume-dev"
+        else ["stop", "-t", "20", identity]
+        if site == "companion"
+        else ["stop", identity]
+    )
     if outcome in {"running", "stopped", "unclear"}:
         failure = {"argv": argv}
         if outcome == "stopped":
@@ -680,29 +722,36 @@ def test_observer_stop_verified_outcomes(fake_owner, monkeypatch, site, outcome)
         behavior(fake_owner, failure=failure)
     marker_roots = []
     mark_terminated = post_mortem.mark_terminated
+
     def mark(*args, **kwargs):
         if args[1] == identity:
             marker_roots.append(kwargs.get("root"))
         return mark_terminated(*args, **kwargs)
+
     monkeypatch.setattr(post_mortem, "mark_terminated", mark)
     execute = subprocess.run
     error = subprocess.TimeoutExpired([str(binary), *argv], 5)
+
     def run(command, **kwargs):
         assert kwargs.get("stdin") is subprocess.DEVNULL
         result = execute(command, **kwargs)
         if command == [str(binary), *argv] and outcome == "stopped":
             raise error
         return result
+
     monkeypatch.setattr(subprocess, "run", run)
     expected = {identity: "run-a"} if outcome in {"success", "stopped"} else {}
     cleanup_calls = []
     supplied_root = post_mortem.records_root(create=False)
+
     def final_cleanup(root, generation, docker_path, **kwargs):
         assert kwargs == {"incident": "observer-cleanup", "records_root": supplied_root}
         assert markers() == expected
         cleanup_calls.append(True)
         return False
+
     monkeypatch.setattr(host_runtime, "cleanup_owned", final_cleanup)
+
     def transition(tick):
         data = json.loads(objects.read_text())
         if tick == 2:
@@ -710,7 +759,9 @@ def test_observer_stop_verified_outcomes(fake_owner, monkeypatch, site, outcome)
         elif tick == 3 and site == "resume-dev":
             data["djinn"]["State"]["Running"] = True
         objects.write_text(json.dumps(data))
+
     if site == "resume-dev":
+
         def failed_resume(*args):
             data = json.loads(objects.read_text())
             data["helper-id"]["State"]["Running"] = True
@@ -718,8 +769,11 @@ def test_observer_stop_verified_outcomes(fake_owner, monkeypatch, site, outcome)
                 data["djinn"]["State"]["Running"] = False
             objects.write_text(json.dumps(data))
             # Discard the earlier companion marker to isolate the dev stop's outcome.
-            post_mortem.records_root(create=True).joinpath("provenance.json").unlink(missing_ok=True)
+            post_mortem.records_root(create=True).joinpath("provenance.json").unlink(
+                missing_ok=True
+            )
             raise RuntimeError("resume refused")
+
         monkeypatch.setattr(docker, "resume_agent_docker", failed_resume)
     # Issue #199: a failed stop step is retried on the next tick instead of ending the
     # observer; the resume failure is the deliberate fail-closed end (stop dev, then return).
@@ -739,10 +793,12 @@ def test_detached_observer_uses_argument_root_and_episode(fake_owner, monkeypatc
     config = config.model_copy(update={"git": GitConfig()})
     supplied_root = post_mortem.records_root(create=False)
     resolved = []
+
     def resolve(*, create):
         assert create is False
         resolved.append(create)
         return supplied_root
+
     monkeypatch.setattr(post_mortem, "records_root", resolve)
     with host_runtime.git_runtime(config, "djinn") as owner:
         helper = dev(owner, True, "helper-id")
@@ -763,9 +819,14 @@ def test_detached_observer_uses_argument_root_and_episode(fake_owner, monkeypatc
         del data["djinn"]
         if episode == "externally-restarted":
             data["helper-id"]["State"].update(StartedAt="run-b", FinishedAt="finish-b")
-            behavior(fake_owner, record={
-                "trigger": "observer-cleanup", "generation": owner.generation, "ids": ["helper-id"],
-            })
+            behavior(
+                fake_owner,
+                record={
+                    "trigger": "observer-cleanup",
+                    "generation": owner.generation,
+                    "ids": ["helper-id"],
+                },
+            )
         else:
             behavior(fake_owner, no_record=True)
         objects.write_text(json.dumps(data))
@@ -784,24 +845,33 @@ def test_close_records_failed_detached_creation_without_observer(fake_owner, mon
     config, _, objects, log = fake_owner
     config = config.model_copy(update={"git": GitConfig()})
     spawn = subprocess.Popen
+
     def unavailable(argv, **kwargs):
         if "djinn_in_a_box.core.host_runtime" in argv:
             raise OSError("observer unavailable")
         return spawn(argv, **kwargs)
+
     monkeypatch.setattr(subprocess, "Popen", unavailable)
     for name in ("get_shell_mount_args", "get_sops_age_key_mount_args"):
         monkeypatch.setattr(docker, name, lambda *a: [])
     monkeypatch.setattr(docker, "_zone_overlay_mount_args_and_targets", lambda *a: ([], ()))
     monkeypatch.setattr(docker, "_prepare_companions", lambda *a: None)
     monkeypatch.setattr(docker, "_guard_dev_creation", lambda *a: None)
+
     def failed_up(*args, **kwargs):
         state = host_runtime.read_state(host_runtime.runtime_root())
         owner = SimpleNamespace(generation=state["generation"])
         objects.write_text(json.dumps({"djinn": dev(owner, False)}))
-        behavior(fake_owner, record={
-            "trigger": "runtime-close", "generation": owner.generation, "ids": ["dev-id"],
-        })
+        behavior(
+            fake_owner,
+            record={
+                "trigger": "runtime-close",
+                "generation": owner.generation,
+                "ids": ["dev-id"],
+            },
+        )
         return docker.RunResult(17, stderr="creation failed")
+
     monkeypatch.setattr(docker, "_run_compose", failed_up)
     result = docker.compose_up_detached(config, docker.ContainerOptions())
     assert result.returncode == 17 and result.stderr == "creation failed"
@@ -815,23 +885,36 @@ def test_cleanup_pins_record_candidates(fake_owner, monkeypatch, incident):
     owner = cleanup_inventory(fake_owner, dev_running=False)
     observed = []
     supplied_root = post_mortem.records_root(create=False)
+
     def record(trigger, **kwargs):
         observed.append((trigger, kwargs))
+
     monkeypatch.setattr(post_mortem, "record", record)
     assert host_runtime.cleanup_owned(
-        owner.root, "mine", str(binary), terminate_dev=True,
-        incident=incident, records_root=supplied_root,
+        owner.root,
+        "mine",
+        str(binary),
+        terminate_dev=True,
+        incident=incident,
+        records_root=supplied_root,
     )
     if incident is None:
         assert observed == []
     else:
-        assert observed == [("probe", {
-            "docker_path": str(binary), "runtime_generation": "mine", "root": supplied_root,
-            "candidates": [
-                post_mortem.Candidate("djinn", True, "dev-id"),
-                post_mortem.Candidate("helper-id", True, "helper-id"),
-            ],
-        })]
+        assert observed == [
+            (
+                "probe",
+                {
+                    "docker_path": str(binary),
+                    "runtime_generation": "mine",
+                    "root": supplied_root,
+                    "candidates": [
+                        post_mortem.Candidate("djinn", True, "dev-id"),
+                        post_mortem.Candidate("helper-id", True, "helper-id"),
+                    ],
+                },
+            )
+        ]
 
 
 @pytest.mark.parametrize("snapshot", ["unavailable", "replacement", "missing-started"])
@@ -841,11 +924,14 @@ def test_dev_marker_inspection_is_best_effort(fake_owner, monkeypatch, snapshot)
     behavior(fake_owner, failure={"argv": ["rm", "-f", "dev-id"], "running": False})
     attempts = []
     mark_terminated = post_mortem.mark_terminated
+
     def mark(*args, **kwargs):
         attempts.append(args)
         return mark_terminated(*args, **kwargs)
+
     monkeypatch.setattr(post_mortem, "mark_terminated", mark)
     inspect = host_runtime.inspect_object
+
     def inspect_dev_run(name, *args, **kwargs):
         if name == "dev-id":
             if snapshot == "unavailable":
@@ -856,6 +942,7 @@ def test_dev_marker_inspection_is_best_effort(fake_owner, monkeypatch, snapshot)
             result["State"]["StartedAt"] = ""
             return result
         return inspect(name, *args, **kwargs)
+
     monkeypatch.setattr(host_runtime, "inspect_object", inspect_dev_run)
     with pytest.raises(GitSSHError, match="^operation refused$"):
         host_runtime.cleanup_owned(owner.root, "mine", str(binary), terminate_dev=True)
@@ -867,8 +954,10 @@ def test_dev_marker_inspection_is_best_effort(fake_owner, monkeypatch, snapshot)
 def test_record_exception_preserves_cleanup_callers(fake_owner, monkeypatch, route):
     _, binary, _, log = fake_owner
     owner = cleanup_inventory(fake_owner)
+
     def broken(*args, **kwargs):
         raise RuntimeError("recorder bug")
+
     monkeypatch.setattr(post_mortem, "record", broken)
     if route == "runtime-close":
         owner.close()
@@ -888,29 +977,44 @@ def test_reclaim_removal_timeout_reaches_cli(fake_owner, monkeypatch, command):
     config, binary, _, _ = fake_owner
     config = config.model_copy(update={"git": GitConfig()})
     cleanup_inventory(fake_owner, dev_running=False)
-    behavior(fake_owner, record={
-        "trigger": "start-reclaim", "generation": "mine", "ids": ["dev-id", "helper-id"],
-    })
+    behavior(
+        fake_owner,
+        record={
+            "trigger": "start-reclaim",
+            "generation": "mine",
+            "ids": ["dev-id", "helper-id"],
+        },
+    )
     execute = subprocess.run
+
     def run(argv, **kwargs):
         if argv[1:] == ["rm", "-f", "dev-id"]:
             assert kwargs["timeout"] == 60
             # Let the executable assert ordering, but preserve the object on timeout.
-            behavior(fake_owner, record={
-                "trigger": "start-reclaim", "generation": "mine", "ids": ["dev-id", "helper-id"],
-            }, failure={"argv": argv[1:]})
+            behavior(
+                fake_owner,
+                record={
+                    "trigger": "start-reclaim",
+                    "generation": "mine",
+                    "ids": ["dev-id", "helper-id"],
+                },
+                failure={"argv": argv[1:]},
+            )
             execute(argv, **kwargs)
             raise subprocess.TimeoutExpired(argv, kwargs["timeout"])
         return execute(argv, **kwargs)
+
     monkeypatch.setattr(subprocess, "run", run)
     module = container if command == "start" else agent
     monkeypatch.setattr(module, "load_config", lambda: config)
     monkeypatch.setattr(
         module, "prepare_config_workflow", lambda *a, **k: SimpleNamespace(success=True, notices=())
     )
+
     def create(*args, **kwargs):
         with host_runtime.git_runtime(config, "djinn"):
             pytest.fail("timed-out reclaim authorized creation")
+
     if command == "start":
         monkeypatch.setattr(container, "preflight", lambda *a, **k: None)
         monkeypatch.setattr(container, "ensure_network", lambda: True)
@@ -958,12 +1062,14 @@ def test_record_dev_candidate_cannot_widen_ownership(fake_owner, monkeypatch, ex
         host_runtime.save_state(owner.root, state)
     candidates = []
     record = post_mortem.record
+
     def replace_dev(trigger, **kwargs):
         candidates.extend(kwargs["candidates"])
         data = json.loads(objects.read_text())
         data["djinn"] = dev(owner, False, "replacement-id")
         objects.write_text(json.dumps(data))
         return record(trigger, **kwargs)
+
     monkeypatch.setattr(post_mortem, "record", replace_dev)
     behavior(fake_owner, no_record=True)
     assert host_runtime.cleanup_owned(owner.root, "mine", str(binary), incident="probe")
@@ -978,7 +1084,8 @@ def test_record_dev_candidate_cannot_widen_ownership(fake_owner, monkeypatch, ex
 def clean_owner(fake_owner, monkeypatch):
     monkeypatch.setattr(docker, "is_own_container", lambda *args: False)
     monkeypatch.setattr(
-        docker, "_run_compose",
+        docker,
+        "_run_compose",
         lambda *a, **kw: docker._run_captured([str(fake_owner[1]), "compose-down"], timeout=15),
     )
     return fake_owner
@@ -988,8 +1095,12 @@ def clean_owner(fake_owner, monkeypatch):
 @pytest.mark.parametrize("service", ["audio-helper", "agent-docker"])
 def test_clean_records_before_mutation(clean_owner, layout, service):
     _, _, objects, log = clean_owner
-    owner = cleanup_inventory(clean_owner, dev_running=layout == "running",
-                              helper_running=layout == "running", service=service)
+    owner = cleanup_inventory(
+        clean_owner,
+        dev_running=layout == "running",
+        helper_running=layout == "running",
+        service=service,
+    )
     data = json.loads(objects.read_text())
     if layout == "stale-state":
         data["djinn"]["Config"]["Labels"].pop(host_runtime.GENERATION_LABEL)
@@ -1000,13 +1111,28 @@ def test_clean_records_before_mutation(clean_owner, layout, service):
     if layout == "no-state":
         host_runtime.clear_state(owner.root, owner.generation)
     ids = ["helper-id"] if layout == "oneoff" else ["dev-id", "helper-id"]
-    behavior(clean_owner, **({"no_record": True} if layout == "running" else {
-        "record": {"trigger": "clean", "generation": None if layout == "no-state" else "mine",
-                   "ids": ids},
-    }))
+    behavior(
+        clean_owner,
+        **(
+            {"no_record": True}
+            if layout == "running"
+            else {
+                "record": {
+                    "trigger": "clean",
+                    "generation": None if layout == "no-state" else "mine",
+                    "ids": ids,
+                },
+            }
+        ),
+    )
     assert docker.compose_down().success
-    assert ["ps", "-aq", "--no-trunc", "--filter",
-            "label=com.docker.compose.project=djinn-in-a-box"] in calls(log)
+    assert [
+        "ps",
+        "-aq",
+        "--no-trunc",
+        "--filter",
+        "label=com.docker.compose.project=djinn-in-a-box",
+    ] in calls(log)
     assert bool(records()) == (layout != "running")
     assert markers() == {}  # Successful removals need no provenance.
 
@@ -1103,8 +1229,14 @@ def test_clean_verified_failure_retry(clean_owner, monkeypatch, site, outcome):
         obj["State"]["Running"] = False  # Later external failure, including unreached companion.
     objects.write_text(json.dumps(data))
     expected = [obj["Id"] for obj in data.values() if obj["Id"] not in markers()]
-    behavior(clean_owner, **({"record": {"trigger": "clean", "generation": "mine", "ids": expected}}
-                             if expected else {"no_record": True}))
+    behavior(
+        clean_owner,
+        **(
+            {"record": {"trigger": "clean", "generation": "mine", "ids": expected}}
+            if expected
+            else {"no_record": True}
+        ),
+    )
     monkeypatch.setattr(subprocess, "run", execute)
     assert docker.compose_down().success
     assert {s["id"] for doc in records() for s in doc["subjects"]} == set(expected)
@@ -1128,12 +1260,15 @@ def test_clean_records_before_hostctl_stop(clean_owner):
     cleanup_inventory(clean_owner, dev_running=False)
     data = json.loads(objects.read_text())
     data["djinn-hostctl"] = {
-        "Id": "hostctl-id", "State": {"Running": True, "StartedAt": "hostctl-run"},
+        "Id": "hostctl-id",
+        "State": {"Running": True, "StartedAt": "hostctl-run"},
         "Config": {"Labels": {hostctl.GENERATION_LABEL: "hostctl-generation"}},
     }
     objects.write_text(json.dumps(data))
-    behavior(clean_owner, record={"trigger": "clean", "generation": "mine",
-                                 "ids": ["dev-id", "helper-id"]})
+    behavior(
+        clean_owner,
+        record={"trigger": "clean", "generation": "mine", "ids": ["dev-id", "helper-id"]},
+    )
     assert docker.compose_down().success
 
 
@@ -1185,9 +1320,11 @@ def test_clean_shared_cleanup_has_no_incident(clean_owner, monkeypatch):
 
 def test_clean_already_stopped_failure_never_marks(clean_owner):
     cleanup_inventory(clean_owner, dev_running=False)
-    behavior(clean_owner, record={"trigger": "clean", "generation": "mine",
-                                 "ids": ["dev-id", "helper-id"]},
-             failure={"argv": ["rm", "-f", "dev-id"]})
+    behavior(
+        clean_owner,
+        record={"trigger": "clean", "generation": "mine", "ids": ["dev-id", "helper-id"]},
+        failure={"argv": ["rm", "-f", "dev-id"]},
+    )
     assert not docker.compose_down().success
     assert markers() == {}
 
@@ -1245,17 +1382,24 @@ def test_clean_compose_uses_immediate_running_snapshot(clean_owner, monkeypatch,
 
     monkeypatch.setattr(post_mortem, "record", recorded)
     monkeypatch.setattr(docker, "_run_captured", removed_dev)
-    behavior(clean_owner, no_record=True, failure={
-        "argv": ["compose-down"], "target": "helper-id", "running": False,
-    })
+    behavior(
+        clean_owner,
+        no_record=True,
+        failure={
+            "argv": ["compose-down"],
+            "target": "helper-id",
+            "running": False,
+        },
+    )
     assert docker.compose_down().returncode == 1
     assert ["compose-down"] in calls(log)
     assert markers() == ({"helper-id": "run-b"} if change == "restarted" else {})
     assert records() == []
     if change == "stopped":
         monkeypatch.setattr(post_mortem, "record", record)
-        behavior(clean_owner, record={"trigger": "clean", "generation": "mine",
-                                     "ids": ["helper-id"]})
+        behavior(
+            clean_owner, record={"trigger": "clean", "generation": "mine", "ids": ["helper-id"]}
+        )
         assert docker.compose_down().success
         assert json.loads(objects.read_text()) == {}
         assert {s["id"] for doc in records() for s in doc["subjects"]} == {"helper-id"}
@@ -1313,8 +1457,9 @@ def test_clean_compose_preinspect_is_best_effort(clean_owner, monkeypatch, capsy
 
     monkeypatch.setattr(host_runtime, "inspect_object", inspected)
     monkeypatch.setattr(docker, "_run_compose", down)
-    monkeypatch.setattr(post_mortem, "mark_terminated",
-                        lambda *a, **kw: marker_calls.append((a, kw)))
+    monkeypatch.setattr(
+        post_mortem, "mark_terminated", lambda *a, **kw: marker_calls.append((a, kw))
+    )
     assert docker.compose_down().returncode == 1
     assert timeouts and all(value is not None and 0 < value <= 5 for value in timeouts)
     assert all(args[1] != "helper-id" for args, _ in marker_calls)
@@ -1372,8 +1517,10 @@ def test_clean_discovery_failure_falls_back(clean_owner, monkeypatch, capsys, fa
     monkeypatch.setattr(docker, "_run_captured", failed_discovery)
     monkeypatch.setattr(post_mortem, "record", recorded)
     expected = ["dev-id", "helper-id"] if with_state else ["dev-id"]
-    behavior(clean_owner, record={"trigger": "clean", "generation": "mine" if with_state else None,
-                                 "ids": expected})
+    behavior(
+        clean_owner,
+        record={"trigger": "clean", "generation": "mine" if with_state else None, "ids": expected},
+    )
     result = docker.compose_down()
     assert result.returncode == 0 and result.stderr == ""
     assert json.loads(objects.read_text()) == {}

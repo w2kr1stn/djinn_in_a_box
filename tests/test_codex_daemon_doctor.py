@@ -433,7 +433,9 @@ def test_container_writable_names_are_escaped_in_both_rows(tree: DaemonTree) -> 
     tree.release(hostile)
     tree.release("second", selected=False)
     (tree.releases / ".staging.\x1b[31m").mkdir()
-    tree.settings(b'{"updater":{"autoUpdateEnabled":false},"\\u001b]0;t\\u0007":1,"\\u001b]0;t\\u0007":2}')
+    tree.settings(
+        b'{"updater":{"autoUpdateEnabled":false},"\\u001b]0;t\\u0007":1,"\\u001b]0;t\\u0007":2}'
+    )
     updater, releases = tree.checks()
     for row in (updater, releases):
         assert "\x1b" not in row.detail and "\x07" not in row.detail

@@ -34,9 +34,10 @@ _SEALED_EXECUTABLE_MODE = 0o555
 def opencode_plugin_has_default_export(content: bytes) -> bool:
     """Check the v2 entrypoint marker; JavaScript execution is OpenCode's job."""
     try:
-        return re.search(
-            r"\bexport(?:\s+default\b|\s*\{[^}]*\bas\s+default\s*[,}])", content.decode()
-        ) is not None
+        return (
+            re.search(r"\bexport(?:\s+default\b|\s*\{[^}]*\bas\s+default\s*[,}])", content.decode())
+            is not None
+        )
     except UnicodeDecodeError:
         return False
 
@@ -317,9 +318,7 @@ _NATIVE_ONLY_FRAGMENTS: Mapping[str, frozenset[tuple[PurePosixPath, tuple[str, .
 }
 _BRIDGE_FRAGMENTS: Mapping[str, frozenset[tuple[PurePosixPath, tuple[str, ...]]]] = {
     "claude": frozenset(),
-    "codex": frozenset(
-        {(PurePosixPath("config.toml"), ("project_doc_fallback_filenames",))}
-    ),
+    "codex": frozenset({(PurePosixPath("config.toml"), ("project_doc_fallback_filenames",))}),
     "opencode": frozenset(),
 }
 _NATIVE_ONLY_PATHS: Mapping[str, frozenset[PurePosixPath]] = {
@@ -487,7 +486,9 @@ def publish_workflow_view(
             )
     except PublishError as error:
         return PublishResult(
-            error.drift_class, lock_error=error.lock_error, drift_items=error.items,
+            error.drift_class,
+            lock_error=error.lock_error,
+            drift_items=error.items,
             lock_root=error.lock_root,
         )
     except OSError as error:
@@ -529,9 +530,8 @@ def inspect_workflow_view(
     try:
         desired = _validate_view(view)
         manifest_relative = _manifest_relative(target_root, manifest_path)
-        if (
-            _same_directory(canonical_root, target_root)
-            or manifest_relative != PurePosixPath(RUNTIME_MANIFEST_NAME)
+        if _same_directory(canonical_root, target_root) or manifest_relative != PurePosixPath(
+            RUNTIME_MANIFEST_NAME
         ):
             raise PublishError(DriftClass.INVALID_OR_SEMANTIC)
         with (
@@ -556,7 +556,9 @@ def inspect_workflow_view(
         return PublishResult(DriftClass.CLEAN)
     except PublishError as error:
         return PublishResult(
-            error.drift_class, lock_error=error.lock_error, drift_items=error.items,
+            error.drift_class,
+            lock_error=error.lock_error,
+            drift_items=error.items,
             lock_root=error.lock_root,
         )
     except OSError as error:
@@ -970,9 +972,7 @@ class TargetReadError(OSError):
         super().__init__(error.errno, error.strerror or str(error), str(path))
 
 
-def _read_item(
-    root: int, path: PurePosixPath, origin: str = "target"
-) -> _Snapshot | None:
+def _read_item(root: int, path: PurePosixPath, origin: str = "target") -> _Snapshot | None:
     """`_read_relative` whose known-path refusals carry the path as an item."""
     try:
         return _read_relative(root, path)
@@ -1795,9 +1795,7 @@ def _refuse_link_or_non_directory(error: OSError) -> None:
         raise PublishError(DriftClass.COLLISION) from error
 
 
-def _open_child_directory(
-    parent: int, name: str, *, create: bool, mode: int = 0o777
-) -> int | None:
+def _open_child_directory(parent: int, name: str, *, create: bool, mode: int = 0o777) -> int | None:
     try:
         return os.open(name, _DIRECTORY_FLAGS, dir_fd=parent)
     except FileNotFoundError:
@@ -2112,9 +2110,7 @@ def fingerprint_source_inputs(
         return _fingerprint_tree(source_root, ignored_paths, profile, residue_prefixes)
     digest = hashlib.sha256()
     digest.update(b"source-root\0")
-    digest.update(
-        _fingerprint_tree(source_root, ignored_paths, profile, residue_prefixes).encode()
-    )
+    digest.update(_fingerprint_tree(source_root, ignored_paths, profile, residue_prefixes).encode())
     anchor = source_root.absolute().parent
     for path in sorted({item.absolute() for item in source_inputs}, key=str):
         digest.update(str(path).encode())
@@ -2520,10 +2516,14 @@ def _personal_snapshot(runtime: Path, capture: Path) -> int:
                         refused.append((str(relative), error))
                         kinds[str(relative)] = "io"  # capture storage failures degrade the session
             _personal_refusals(refused)
-            print(json.dumps([
-                {"relative": rel, "reason": _personal_reason(error), "kind": kinds[rel]}
-                for rel, error in refused
-            ]))
+            print(
+                json.dumps(
+                    [
+                        {"relative": rel, "reason": _personal_reason(error), "kind": kinds[rel]}
+                        for rel, error in refused
+                    ]
+                )
+            )
     return 0
 
 

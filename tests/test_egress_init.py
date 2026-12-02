@@ -585,7 +585,10 @@ def test_composition_wrapper_firewall_setpriv_entrypoint(
     assert not sudo_log.exists() or "init-firewall" not in sudo_log.read_text()
     (call,) = rig.setpriv_calls()
     assert call["argv"][-4:] == [  # type: ignore[index]
-        str(entrypoint), "-f", "-c", f"touch {shlex.quote(str(agent_marker))}",
+        str(entrypoint),
+        "-f",
+        "-c",
+        f"touch {shlex.quote(str(agent_marker))}",
     ]
 
 

@@ -56,7 +56,10 @@ class TestBuildNetworkKey:
 class TestServePortKey:
     @pytest.fixture
     def saved_config(
-        self, config: AppConfig, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+        self,
+        config: AppConfig,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> Path:
         from djinn_in_a_box.config import loader
 

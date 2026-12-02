@@ -109,8 +109,11 @@ def _collect_items(
             raise typer.Exit(1)
         if cat == "none":
             continue
-        volumes.extend(v for v in get_existing_volumes_by_category(cat, config)
-                       if v not in DESKTOP_RUNTIME_VOLUMES and v not in PROTECTED_INTERNAL_VOLUMES)
+        volumes.extend(
+            v
+            for v in get_existing_volumes_by_category(cat, config)
+            if v not in DESKTOP_RUNTIME_VOLUMES and v not in PROTECTED_INTERNAL_VOLUMES
+        )
         sync_paths.extend(get_existing_sync_paths_by_category(cat, config))
     return volumes, sync_paths
 
@@ -348,7 +351,9 @@ def restore(
     categories = volume_categories(config)
     builtins = {name for names in VOLUME_CATEGORIES.values() for name in names}
     declared_restorable = {
-        name for category in ("data", "cache") for name in categories.get(category, [])
+        name
+        for category in ("data", "cache")
+        for name in categories.get(category, [])
         if name not in builtins
     }
 
@@ -423,10 +428,12 @@ def restore(
             raise typer.Exit(1) from exc
 
         declared_dir = staging_dir / "declared-volumes"
-        inner_archives = sorted([
-            *staging_dir.glob("*.tar.gz"),
-            *declared_dir.glob("*.tar.gz"),
-        ])
+        inner_archives = sorted(
+            [
+                *staging_dir.glob("*.tar.gz"),
+                *declared_dir.glob("*.tar.gz"),
+            ]
+        )
 
         if not inner_archives:
             error("Backup archive contains no volume archives")

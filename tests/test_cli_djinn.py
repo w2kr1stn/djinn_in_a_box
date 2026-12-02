@@ -56,7 +56,6 @@ def test_top_level_commands_are_exact() -> None:
     }
 
 
-
 def _patch_init_dependencies(
     monkeypatch: pytest.MonkeyPatch,
     config_dir: Path,
@@ -98,9 +97,7 @@ def _write_test_config(config_file: Path, projects_dir: Path) -> AppConfig:
 
 
 @pytest.fixture
-def config_edit_project(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> Iterator[Path]:
+def config_edit_project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     """Provide the project-local config directory required by ``config edit``."""
     project_root = tmp_path / "project"
     config_dir = project_root / "config"
@@ -863,9 +860,7 @@ class TestConfigEditCommand:
 
         editor_script = tmp_path / "append-comment.sh"
         editor_script.write_text(
-            "#!/bin/sh\n"
-            "test \"$1\" = --marker || exit 3\n"
-            "printf '%s\\n' '# edited' >> \"$2\"\n"
+            "#!/bin/sh\ntest \"$1\" = --marker || exit 3\nprintf '%s\\n' '# edited' >> \"$2\"\n"
         )
         editor_script.chmod(0o755)
         monkeypatch.setenv("EDITOR", f"{editor_script} --marker")
@@ -934,7 +929,7 @@ class TestConfigEditCommand:
         monkeypatch.setattr("djinn_in_a_box.config.loader.CONFIG_FILE", config_file)
 
         editor_script = tmp_path / "delete-config.sh"
-        editor_script.write_text("#!/bin/sh\nrm \"$1\"\n")
+        editor_script.write_text('#!/bin/sh\nrm "$1"\n')
         editor_script.chmod(0o755)
         monkeypatch.setenv("EDITOR", str(editor_script))
 
@@ -966,6 +961,7 @@ class TestConfigEditCommand:
         assert "No closing quotation" in combined
         assert "Traceback" not in combined
 
+
 class TestConfigEditWithoutProjectConfig:
     """`config edit` on a clone that never ran `djinn init`.
 
@@ -990,9 +986,7 @@ class TestConfigEditWithoutProjectConfig:
         monkeypatch.setattr("djinn_in_a_box.config.loader.CONFIG_FILE", config_file)
         bare_root = tmp_path / "bare-project"
         bare_root.mkdir()
-        monkeypatch.setattr(
-            "djinn_in_a_box.commands.config.get_project_root", lambda: bare_root
-        )
+        monkeypatch.setattr("djinn_in_a_box.commands.config.get_project_root", lambda: bare_root)
 
         result = runner.invoke(app, ["config", "edit"])
 
@@ -1024,14 +1018,19 @@ def test_show_declarations(tmp_path, monkeypatch, format_name):
         code_dir=tmp_path,
         mounts={
             "archive.disk": {
-                "source": "/offline", "target": "/archive", "marker": ".ready", "read_only": True,
+                "source": "/offline",
+                "target": "/archive",
+                "marker": ".ready",
+                "read_only": True,
             },
             "rw": {"source": "/offline2", "target": "/rw", "read_only": False},
             "default": {"source": "/offline3", "target": "/default"},
             "worker": {"volume": True, "target": "/worker", "backup": "none"},
         },
         environment={
-            "CDP_HOST": "[bold]$HOST", "EMPTY": "", "LINES": "first\nsecond",
+            "CDP_HOST": "[bold]$HOST",
+            "EMPTY": "",
+            "LINES": "first\nsecond",
             "LONG_LITERAL": "x" * 240,
         },
     )
@@ -1042,11 +1041,17 @@ def test_show_declarations(tmp_path, monkeypatch, format_name):
         data = json.loads(result.output)
         assert data["mounts"] == {
             "archive.disk": {
-                "source": "/offline", "target": "/archive", "marker": ".ready", "read_only": True,
+                "source": "/offline",
+                "target": "/archive",
+                "marker": ".ready",
+                "read_only": True,
             },
             "rw": {"source": "/offline2", "target": "/rw", "marker": None, "read_only": False},
             "default": {
-                "source": "/offline3", "target": "/default", "marker": None, "read_only": False,
+                "source": "/offline3",
+                "target": "/default",
+                "marker": None,
+                "read_only": False,
             },
             "worker": {"volume": True, "target": "/worker", "backup": "none"},
         }
@@ -1085,7 +1090,7 @@ def test_edit_validates_declarations(tmp_path, monkeypatch, config_edit_project,
     def editor(*args, **kwargs):
         suffix = '\n[mounts.archive]\nsource="/offline"\ntarget="/archive"\n'
         if case == "readonly":
-            suffix += 'read_only=true\n'
+            suffix += "read_only=true\n"
         elif case == "mode":
             suffix += 'read_only="true"\n'
         elif case == "schema":

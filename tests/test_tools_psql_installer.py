@@ -33,11 +33,11 @@ def psql_env(tmp_path: Path) -> dict[str, str]:
     for name in BINARIES:
         write_executable(
             source / name,
-            '#!/bin/sh\n'
+            "#!/bin/sh\n"
             'if [ "${1:-}" = --version ]; then\n'
             f'    echo "{name} (PostgreSQL) 18.0"\n'
-            '    exit 0\n'
-            'fi\n'
+            "    exit 0\n"
+            "fi\n"
             'printf "PID=%s\\nLD=%s\\n" "$$" "$LD_LIBRARY_PATH"\n'
             'printf "%s\\0" "$@"\n',
         )
@@ -66,15 +66,16 @@ def run_placement(
         start = script.index("    mkdir -p", script.index("main() {\n"))
         end = script.index('    install_psql_binaries "$PG_BIN_DIR"', start)
         main_script = Path(env["HOME"]) / "psql-main.sh"
-        write_executable(
-            main_script, script[:start] + '    local PG_BIN_DIR="$1"\n' + script[end:]
-        )
+        write_executable(main_script, script[:start] + '    local PG_BIN_DIR="$1"\n' + script[end:])
         command = ["bash", str(main_script), str(source)]
     else:
         command = [
-            "bash", "-c",
+            "bash",
+            "-c",
             'source "$1"; install_psql_binaries "$2"',
-            "psql-test", str(SCRIPT), str(source),
+            "psql-test",
+            str(SCRIPT),
+            str(source),
         ]
     return subprocess.run(
         command,
@@ -135,9 +136,7 @@ def test_wrappers_preserve_argv_pid_and_library_path(
         ) as process:
             stdout, stderr = process.communicate(timeout=10)
             assert process.returncode == 0, stderr
-            assert stdout == (
-                f"PID={process.pid}\nLD={expected_lib}\n" + "\0".join(args) + "\0"
-            )
+            assert stdout == (f"PID={process.pid}\nLD={expected_lib}\n" + "\0".join(args) + "\0")
 
 
 @pytest.mark.parametrize("empty", [False, True], ids=["unset", "empty"])
@@ -204,9 +203,7 @@ def test_missing_source_directory_fails(psql_env: dict[str, str], tmp_path: Path
 
 
 @pytest.mark.parametrize("missing", BINARIES)
-def test_missing_binary_prevents_all_publication(
-    psql_env: dict[str, str], missing: str
-) -> None:
+def test_missing_binary_prevents_all_publication(psql_env: dict[str, str], missing: str) -> None:
     (source_bin(psql_env) / missing).unlink()
     result = run_placement(psql_env)
     assert result.returncode != 0, result.stdout + result.stderr
@@ -219,9 +216,7 @@ def test_missing_binary_prevents_all_publication(
 
 
 @pytest.mark.parametrize("name", BINARIES[1:])
-def test_sibling_verification_failure_is_returned(
-    psql_env: dict[str, str], name: str
-) -> None:
+def test_sibling_verification_failure_is_returned(psql_env: dict[str, str], name: str) -> None:
     error = (
         f"{name}: error while loading shared libraries: libpq.so.5: "
         "cannot open shared object file: No such file or directory"
@@ -275,13 +270,24 @@ def test_directory_destination_fails_without_moving_stage_inside(
 @pytest.mark.parametrize(
     ("tool", "side"),
     [
-        ("mktemp", "real"), ("mktemp", "wrapper"), ("cp", "real"),
-        ("chmod", "real"), ("chmod", "wrapper"), ("cat", "wrapper"),
-        ("mv", "real"), ("mv", "wrapper"),
+        ("mktemp", "real"),
+        ("mktemp", "wrapper"),
+        ("cp", "real"),
+        ("chmod", "real"),
+        ("chmod", "wrapper"),
+        ("cat", "wrapper"),
+        ("mv", "real"),
+        ("mv", "wrapper"),
     ],
     ids=[
-        "mktemp-real", "mktemp-wrapper", "cp-real", "chmod-real",
-        "chmod-wrapper", "cat-wrapper", "mv-real", "mv-wrapper",
+        "mktemp-real",
+        "mktemp-wrapper",
+        "cp-real",
+        "chmod-real",
+        "chmod-wrapper",
+        "cat-wrapper",
+        "mv-real",
+        "mv-wrapper",
     ],
 )
 def test_failed_stage_is_cleaned_on_exit(
@@ -308,13 +314,13 @@ def test_failed_stage_is_cleaned_on_exit(
         f"if pathlib.Path(stage).parent == pathlib.Path({str(fail_dir)!r}):\n"
         "    messages = {\n"
         "        'mktemp': f\"mktemp: failed to create file via template '{stage}': "
-        "No space left on device\",\n"
+        'No space left on device",\n'
         "        'cp': f\"cp: error writing '{stage}': No space left on device\",\n"
         "        'chmod': f\"chmod: changing permissions of '{stage}': "
-        "Operation not permitted\",\n"
+        'Operation not permitted",\n'
         "        'cat': 'cat: write error: No space left on device',\n"
         "        'mv': f\"mv: cannot move '{stage}' to '{sys.argv[-1]}': "
-        "Permission denied\",\n"
+        'Permission denied",\n'
         "    }\n"
         "    print(messages[tool], file=sys.stderr)\n"
         "    sys.exit(41)\n"
@@ -333,16 +339,19 @@ def test_failed_stage_is_cleaned_on_exit(
 def test_success_clears_stage_tracking_and_exit_trap(psql_env: dict[str, str]) -> None:
     result = subprocess.run(
         [
-            "bash", "-c",
+            "bash",
+            "-c",
             'source "$1"\n'
-            'mktemp() {\n'
+            "mktemp() {\n"
             '    [[ -z "$psql_staged" ]] || return 43\n'
             '    command mktemp "$@"\n'
-            '}\n'
+            "}\n"
             'install_psql_binaries "$2"\n'
             '[[ -z "$psql_staged" ]] || exit 44\n'
-            'trap -p EXIT\n',
-            "psql-test", str(SCRIPT), str(source_bin(psql_env)),
+            "trap -p EXIT\n",
+            "psql-test",
+            str(SCRIPT),
+            str(source_bin(psql_env)),
         ],
         cwd=psql_env["HOME"],
         env=psql_env,

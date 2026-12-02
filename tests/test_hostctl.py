@@ -565,8 +565,13 @@ def test_async_observer_spawn_does_not_wait_for_enrollment(inputs, monkeypatch):
     host_runtime.start_hostctl_observer("helper-a", "generation-a", "/usr/bin/docker")
     from djinn_in_a_box.core import post_mortem
 
-    assert calls[0][0][-5:] == ["--hostctl", "helper-a", "generation-a", "/usr/bin/docker",
-                              str(post_mortem.records_root(create=False))]
+    assert calls[0][0][-5:] == [
+        "--hostctl",
+        "helper-a",
+        "generation-a",
+        "/usr/bin/docker",
+        str(post_mortem.records_root(create=False)),
+    ]
     assert calls[0][1]["start_new_session"]
     assert calls[0][1]["stdin"] == subprocess.DEVNULL
 
@@ -1005,8 +1010,12 @@ def postmortem_helper(inputs, tmp_path, monkeypatch):
     logs = tmp_path / "helper-logs"
     logs.write_text("")
     data = helper(running=False)
-    data["State"].update(StartedAt="2026-10-18T10:00:00Z", FinishedAt="2026-10-18T10:01:00Z",
-                         OOMKilled=True, ExitCode=137)
+    data["State"].update(
+        StartedAt="2026-10-18T10:00:00Z",
+        FinishedAt="2026-10-18T10:01:00Z",
+        OOMKilled=True,
+        ExitCode=137,
+    )
     store.write_text(json.dumps(data))
     root = post_mortem.records_root(create=False)
     binary = tmp_path / "docker"
@@ -1062,24 +1071,52 @@ else: sys.exit(2)
 
 
 @pytest.mark.parametrize("route", ["reopen", "clean", "clean-all"])
-@pytest.mark.parametrize("episode", ["oom", "expiry", "marked", "old-expiry", "bad-time",
-                                      "wrong-generation", "bad-start", "equal-expiry", "noise"])
+@pytest.mark.parametrize(
+    "episode",
+    [
+        "oom",
+        "expiry",
+        "marked",
+        "old-expiry",
+        "bad-time",
+        "wrong-generation",
+        "bad-start",
+        "equal-expiry",
+        "noise",
+    ],
+)
 def test_hostctl_helper_run_eligibility(inputs, postmortem_helper, route, episode):
     from djinn_in_a_box.core import post_mortem
 
     store, call_log, logs, root = postmortem_helper
     if episode in {"expiry", "old-expiry", "bad-time", "wrong-generation", "equal-expiry"}:
-        stamp = {"old-expiry": "2026-10-18T09:59:00Z", "bad-time": "invalid",
-                 "equal-expiry": "2026-10-18T10:00:00Z"}.get(episode, "2026-10-18T10:00:30Z")
-        logs.write_text(json.dumps({"event": "expiry", "generation":
-                                   "foreign" if episode == "wrong-generation" else "generation-a",
-                                   "time": stamp}))
+        stamp = {
+            "old-expiry": "2026-10-18T09:59:00Z",
+            "bad-time": "invalid",
+            "equal-expiry": "2026-10-18T10:00:00Z",
+        }.get(episode, "2026-10-18T10:00:30Z")
+        logs.write_text(
+            json.dumps(
+                {
+                    "event": "expiry",
+                    "generation": "foreign" if episode == "wrong-generation" else "generation-a",
+                    "time": stamp,
+                }
+            )
+        )
         # Cache deliberately disagrees with current-run eligibility.
         hostctl.state_root().joinpath("observed-expiry.json").write_text('["generation-a"]')
     if episode == "noise":
-        logs.write_text('not-json\n[]\n' + json.dumps({
-            "event": "startup", "generation": "generation-a", "time": "2026-10-18T10:00:30Z",
-        }))
+        logs.write_text(
+            "not-json\n[]\n"
+            + json.dumps(
+                {
+                    "event": "startup",
+                    "generation": "generation-a",
+                    "time": "2026-10-18T10:00:30Z",
+                }
+            )
+        )
     if episode == "bad-start":
         data = json.loads(store.read_text())
         data["State"]["StartedAt"] = "invalid"
@@ -1087,7 +1124,7 @@ def test_hostctl_helper_run_eligibility(inputs, postmortem_helper, route, episod
     if episode == "marked":
         post_mortem.mark_terminated(hostctl.DOCKER_EXECUTABLE, "helper-a", "2026-10-18T10:00:00Z")
     eligible = episode not in {"expiry", "marked", "equal-expiry"}
-    store.with_suffix('.expect').write_text("record" if eligible else "none")
+    store.with_suffix(".expect").write_text("record" if eligible else "none")
     if route == "reopen":
         hostctl.open_window(inputs)
     else:
@@ -1121,8 +1158,10 @@ def test_hostctl_marker_after_stop_and_journal(postmortem_helper, monkeypatch, s
         assert any(row[1][0] == "stop" for row in map(json.loads, calls.read_text().splitlines()))
         assert not json.loads(store.read_text())["State"]["Running"]
         assert kwargs["blocking"] is False
-        assert events[-1] == {"off": "off", "guard": "dev-start-closed",
-                              "direct": "direct-before"}[site]
+        assert (
+            events[-1]
+            == {"off": "off", "guard": "dev-start-closed", "direct": "direct-before"}[site]
+        )
         assert not getattr(hostctl._held, "active", False)
         with hostctl.control_guard():
             pass
@@ -1133,9 +1172,14 @@ def test_hostctl_marker_after_stop_and_journal(postmortem_helper, monkeypatch, s
     if site == "off":
         hostctl.close_window()
     elif site == "guard":
-        monkeypatch.setattr(host_sealing, "assess", lambda *a, **kw: host_sealing.Assessment(
-            "dev-id", (host_sealing.Finding("unsealed"),),
-        ))
+        monkeypatch.setattr(
+            host_sealing,
+            "assess",
+            lambda *a, **kw: host_sealing.Assessment(
+                "dev-id",
+                (host_sealing.Finding("unsealed"),),
+            ),
+        )
         hostctl.guard_dev_start({}, "creator")
     else:
         hostctl.journal("direct-before")
@@ -1216,7 +1260,7 @@ def test_hostctl_stop_failure_retry(postmortem_helper, monkeypatch, outcome):
     monkeypatch.setattr(host_runtime, "inspect_object", inspect)
     data["State"]["Running"] = False
     store.write_text(json.dumps(data))
-    store.with_suffix('.expect').write_text("none" if outcome == "stopped" else "record")
+    store.with_suffix(".expect").write_text("none" if outcome == "stopped" else "record")
     call_log.write_text("")
     hostctl.stop_helper_locked(remove=True)
     assert bool(list(root.glob("*Z-*.json"))) == (outcome != "stopped")
@@ -1247,7 +1291,7 @@ def test_hostctl_running_remove_skips_record_without_marker(postmortem_helper, m
     data = json.loads(store.read_text())
     data["State"]["Running"] = True
     store.write_text(json.dumps(data))
-    store.with_suffix('.expect').write_text("none")
+    store.with_suffix(".expect").write_text("none")
     monkeypatch.setattr(post_mortem, "mark_terminated", lambda *a, **kw: None)
     hostctl.stop_helper_locked(remove=True)
 
@@ -1287,7 +1331,7 @@ def test_hostctl_stopped_helper_never_stops_on_removal(postmortem_helper, monkey
         return command(*args, **kwargs)
 
     monkeypatch.setattr(hostctl, "command", checked)
-    store.with_suffix('.expect').write_text("record")
+    store.with_suffix(".expect").write_text("record")
     if retry:
         with pytest.raises(hostctl.HostctlError) as caught:
             hostctl.stop_helper_locked(remove=True)

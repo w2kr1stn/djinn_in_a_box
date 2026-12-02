@@ -73,9 +73,7 @@ def forbid_outside_reads(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[Path]
         if any((info.st_dev, info.st_ino) in _identities(root) for root in roots):
             pytest.fail(f"opened {label!r} below a forbidden root")
 
-    def spy_os_open(
-        path: Any, flags: int, mode: int = 0o777, *, dir_fd: int | None = None
-    ) -> int:
+    def spy_os_open(path: Any, flags: int, mode: int = 0o777, *, dir_fd: int | None = None) -> int:
         descriptor = original_os_open(path, flags, mode, dir_fd=dir_fd)
         if not flags & os.O_PATH:
             check(descriptor, path)
@@ -284,9 +282,7 @@ def test_native_only_reads_refuse_links_inside_the_root(tmp_path: Path) -> None:
     result = read_native_only_workflow(root, "opencode")
 
     assert result.artifacts == ()
-    assert any(
-        issue.identifier.startswith("external-path:") for issue in result.validation_issues
-    )
+    assert any(issue.identifier.startswith("external-path:") for issue in result.validation_issues)
 
 
 def test_missing_native_only_root_reports_nothing(tmp_path: Path) -> None:

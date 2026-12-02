@@ -49,12 +49,12 @@ def test_native_install_verifies_registry_integrity(
         '#!/bin/sh\nprintf "%s\\n" "$*" >> "$INSTALL_CALLS"\n'
         'while [ "$#" -gt 0 ]; do\n'
         '  case "$1" in\n'
-        '    --proto|--proto-redir) shift 2;;\n'
-        '    -fsSL) shift;;\n'
-        '    -o) destination=$2; shift 2;;\n'
-        '    *) url=$1; shift;;\n'
-        '  esac\n'
-        'done\n'
+        "    --proto|--proto-redir) shift 2;;\n"
+        "    -fsSL) shift;;\n"
+        "    -o) destination=$2; shift 2;;\n"
+        "    *) url=$1; shift;;\n"
+        "  esac\n"
+        "done\n"
         'case "$url" in\n'
         '  https://registry.npmjs.org/fixture.tgz) cp "$INSTALL_ARCHIVE" "$destination";;\n'
         '  *) cp "$INSTALL_METADATA" "$destination";;\nesac\n'

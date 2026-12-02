@@ -38,10 +38,14 @@ def volume_categories(config: AppConfig | None = None) -> dict[str, list[str]]:
             if isinstance(declaration, VolumeDeclaration):
                 actual_name = f"djinn-{name}"
                 if actual_name in builtins:
-                    raise ConfigValidationError(declaration_error(
-                        "mounts", name,
-                        f"volume '{actual_name}' conflicts with built-in volume '{actual_name}'",
-                    ))
+                    raise ConfigValidationError(
+                        declaration_error(
+                            "mounts",
+                            name,
+                            f"volume '{actual_name}' conflicts with built-in "
+                            f"volume '{actual_name}'",
+                        )
+                    )
                 categories.setdefault(declaration.backup, []).append(actual_name)
     return categories
 
@@ -243,8 +247,7 @@ DEFAULT_AGENTS: Final[dict[str, AgentConfig]] = {
     "claude-isolated": AgentConfig(
         binary="claude",
         description=(
-            "Claude Code without user or project context: "
-            "no tools, MCP, hooks, settings or memory"
+            "Claude Code without user or project context: no tools, MCP, hooks, settings or memory"
         ),
         headless_flags=["-p", "--no-session-persistence"],
         read_only_flags=list(CLAUDE_ISOLATION_FLAGS),

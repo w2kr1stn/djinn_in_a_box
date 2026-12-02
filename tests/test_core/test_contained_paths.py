@@ -43,6 +43,7 @@ def _assert_os_error(error: OSError, original: OSError, path: Path) -> None:
         cause = cause.__cause__
     assert cause is original
 
+
 def _snapshot(root: Path) -> dict[str, tuple[int, bytes | None]]:
     return {
         str(path.relative_to(root)): (
@@ -533,9 +534,10 @@ def test_fchmod_failure_closes_all_descriptors(
     monkeypatch.setattr(paths.os, "fchmod", fail)
     for target, operation in (
         (root, lambda: paths.secure_root(root, mode=0o700)),
-        (root / "child", lambda: paths.ensure_directory(
-            root, PurePosixPath("child"), mode=0o700, secure=True
-        )),
+        (
+            root / "child",
+            lambda: paths.ensure_directory(root, PurePosixPath("child"), mode=0o700, secure=True),
+        ),
         (root, lambda: paths.tighten_directory(root, PurePosixPath(), mode=0o700)),
     ):
         fds = len(os.listdir("/proc/self/fd"))
@@ -633,8 +635,9 @@ def test_remove_nested_failure_closes_active_descriptors(
     real_call = getattr(os, failure)
 
     def fail(name: Any, *args: Any, **kwargs: Any) -> Any:
-        candidate = (Path(os.readlink(f"/proc/self/fd/{name}")).name
-                     if failure == "listdir" else name)
+        candidate = (
+            Path(os.readlink(f"/proc/self/fd/{name}")).name if failure == "listdir" else name
+        )
         if candidate == ("file" if failure == "unlink" else "leaf"):
             raise OSError(errno.EIO, "nested failure")
         return real_call(name, *args, **kwargs)
@@ -807,9 +810,11 @@ def test_install_tree_commit_error_closes_descriptor_and_cleans_temp(
     real_call = getattr(os, failure)
 
     def fail(name: Any, *args: Any, **kwargs: Any) -> Any:
-        if ((failure == "fstat" and os.readlink(f"/proc/self/fd/{name}") == str(root / "installed"))
-                or name == "installed"
-                or (failure == "replace" and args[0] == "installed")):
+        if (
+            (failure == "fstat" and os.readlink(f"/proc/self/fd/{name}") == str(root / "installed"))
+            or name == "installed"
+            or (failure == "replace" and args[0] == "installed")
+        ):
             raise OSError(errno.EIO, "commit failure")
         return real_call(name, *args, **kwargs)
 
@@ -886,8 +891,12 @@ def test_open_root_follows_trusted_ancestors(tmp_path: Path) -> None:
 @pytest.mark.parametrize("blocked_mode", [0o000, 0o300])
 @pytest.mark.parametrize("mode", [0o700, 0o750])
 def test_securing_repairs_owned_unreadable_directories(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, operation: str, position: str,
-    blocked_mode: int, mode: int,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    operation: str,
+    position: str,
+    blocked_mode: int,
+    mode: int,
 ) -> None:
     root, _outside = _roots(tmp_path)
     intermediate = root / "one"
@@ -904,8 +913,7 @@ def test_securing_repairs_owned_unreadable_directories(
         nonlocal directory_opens
         parent = kwargs.get("dir_fd")
         candidate = (
-            Path(name) if parent is None
-            else Path(os.readlink(f"/proc/self/fd/{parent}")) / name
+            Path(name) if parent is None else Path(os.readlink(f"/proc/self/fd/{parent}")) / name
         )
         if flags & os.O_PATH:
             assert flags == os.O_PATH | os.O_NOFOLLOW | os.O_CLOEXEC
@@ -948,7 +956,11 @@ def test_securing_repairs_owned_unreadable_directories(
 @pytest.mark.parametrize("position", ["root", "child"])
 @pytest.mark.parametrize("kind", ["link", "file", "fifo", "missing", "pin-error"])
 def test_permission_repair_refuses_non_directories_and_propagates_io_errors(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, operation: str, position: str, kind: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    operation: str,
+    position: str,
+    kind: str,
 ) -> None:
     root, outside = _roots(tmp_path)
     victim = root if position == "root" else root / "child"
@@ -1031,7 +1043,10 @@ def test_permission_repair_refuses_non_directories_and_propagates_io_errors(
 @pytest.mark.parametrize("position", ["root", "child"])
 @pytest.mark.parametrize("errno_value", [errno.EACCES, errno.EIO])
 def test_permission_repair_retries_open_only_once(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, operation: str, position: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    operation: str,
+    position: str,
     errno_value: int,
 ) -> None:
     root, _outside = _roots(tmp_path)
@@ -1081,7 +1096,11 @@ def test_permission_repair_retries_open_only_once(
 @pytest.mark.parametrize("position", ["root", "intermediate", "final"])
 @pytest.mark.parametrize("kind", ["file", "fifo", "link", "directory", "missing"])
 def test_permission_repair_pins_original_before_name_substitution(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, operation: str, position: str, kind: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    operation: str,
+    position: str,
+    kind: str,
 ) -> None:
     root, outside = _roots(tmp_path)
     (root / "one/two").mkdir(parents=True)
@@ -1098,8 +1117,7 @@ def test_permission_repair_pins_original_before_name_substitution(
         nonlocal denied, swapped
         parent = kwargs.get("dir_fd")
         candidate = (
-            Path(name) if parent is None
-            else Path(os.readlink(f"/proc/self/fd/{parent}")) / name
+            Path(name) if parent is None else Path(os.readlink(f"/proc/self/fd/{parent}")) / name
         )
         if candidate == victim:
             assert flags & (os.O_PATH | os.O_DIRECTORY)  # FIFO substitutes must never block.
@@ -1141,7 +1159,10 @@ def test_permission_repair_pins_original_before_name_substitution(
         if isinstance(failed.value, paths.PathContainmentError):
             assert failed.value.path == victim
             assert failed.value.reason == (
-                "symlink" if kind == "link" else "substituted" if kind == "directory"
+                "symlink"
+                if kind == "link"
+                else "substituted"
+                if kind == "directory"
                 else "not a directory"
             )
         assert saved.stat().st_mode & 0o777 == 0o700
@@ -1168,7 +1189,11 @@ def test_permission_repair_pins_original_before_name_substitution(
 @pytest.mark.parametrize("position", ["root", "child"])
 @pytest.mark.parametrize("phase", ["pin", "pin-stat", "chmod", "missing-proc", "retry-stat"])
 def test_permission_repair_io_failures_propagate_and_close_descriptors(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, operation: str, position: str, phase: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    operation: str,
+    position: str,
+    phase: str,
 ) -> None:
     root, _outside = _roots(tmp_path)
     victim = root if position == "root" else root / "child"
@@ -1247,7 +1272,9 @@ def test_permission_repair_io_failures_propagate_and_close_descriptors(
 
 @pytest.mark.parametrize("field", ["device", "inode"])
 def test_permission_repair_checks_both_identity_fields(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, field: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    field: str,
 ) -> None:
     root, _outside = _roots(tmp_path)
     real_root, real_open, real_fstat = paths.open_root, os.open, os.fstat
@@ -1294,7 +1321,9 @@ def test_permission_repair_checks_both_identity_fields(
 @pytest.mark.parametrize("operation", ["ensure", "tighten", "file"])
 @pytest.mark.parametrize("position", ["root", "intermediate"])
 def test_non_securing_walk_does_not_repair_unreadable_ancestors(
-    tmp_path: Path, operation: str, position: str,
+    tmp_path: Path,
+    operation: str,
+    position: str,
 ) -> None:
     root, _outside = _roots(tmp_path)
     (root / "one/two").mkdir(parents=True)
@@ -1307,19 +1336,35 @@ def test_non_securing_walk_does_not_repair_unreadable_ancestors(
             elif operation == "tighten":
                 paths.tighten_directory(root, PurePosixPath("one/two"), mode=0o700)
             else:
-                paths.ensure_empty_file(root, PurePosixPath("one/two/file"),
-                                        directory_mode=0o700, file_mode=0o600)
+                paths.ensure_empty_file(
+                    root, PurePosixPath("one/two/file"), directory_mode=0o700, file_mode=0o600
+                )
         assert victim.stat().st_mode & 0o777 == 0o300
     finally:
         victim.chmod(0o700)
 
 
-@pytest.mark.parametrize("phase", [
-    "component-open", "mkdir", "placeholder-open", "placeholder-stat", "remove-stat",
-    "unlink", "rmdir", "remove-list", "clear-list", "tree-mkdir", "tree-rename", "tree-stat",
-])
+@pytest.mark.parametrize(
+    "phase",
+    [
+        "component-open",
+        "mkdir",
+        "placeholder-open",
+        "placeholder-stat",
+        "remove-stat",
+        "unlink",
+        "rmdir",
+        "remove-list",
+        "clear-list",
+        "tree-mkdir",
+        "tree-rename",
+        "tree-stat",
+    ],
+)
 def test_os_errors_name_full_component(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, phase: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    phase: str,
 ) -> None:
     root, _outside = _roots(tmp_path)
     source = tmp_path / "source"
@@ -1330,10 +1375,18 @@ def test_os_errors_name_full_component(
     elif phase not in {"mkdir", "placeholder-open", "tree-mkdir", "tree-rename", "tree-stat"}:
         target.mkdir()
     function = {
-        "component-open": "open", "mkdir": "mkdir", "placeholder-open": "open",
-        "placeholder-stat": "stat", "remove-stat": "stat", "unlink": "unlink",
-        "rmdir": "rmdir", "remove-list": "listdir", "clear-list": "listdir",
-        "tree-mkdir": "mkdir", "tree-rename": "replace", "tree-stat": "stat",
+        "component-open": "open",
+        "mkdir": "mkdir",
+        "placeholder-open": "open",
+        "placeholder-stat": "stat",
+        "remove-stat": "stat",
+        "unlink": "unlink",
+        "rmdir": "rmdir",
+        "remove-list": "listdir",
+        "clear-list": "listdir",
+        "tree-mkdir": "mkdir",
+        "tree-rename": "replace",
+        "tree-stat": "stat",
     }[phase]
     real_call = getattr(os, function)
     failure = OSError(errno.EIO, "injected I/O failure", "relative-or-temporary-name")
@@ -1344,14 +1397,18 @@ def test_os_errors_name_full_component(
         nonlocal expected, calls
         parent = kwargs.get("dir_fd")
         candidate = (
-            Path(os.readlink(f"/proc/self/fd/{name}")) if isinstance(name, int)
-            else Path(os.readlink(f"/proc/self/fd/{parent}")) / name if parent is not None
+            Path(os.readlink(f"/proc/self/fd/{name}"))
+            if isinstance(name, int)
+            else Path(os.readlink(f"/proc/self/fd/{parent}")) / name
+            if parent is not None
             else Path(name)
         )
         if phase == "tree-rename":
             candidate = root / args[0]
-        if candidate == target or (phase == "clear-list" and candidate == root) or (
-            phase == "tree-mkdir" and candidate.name.startswith(".djinn-seed-")
+        if (
+            candidate == target
+            or (phase == "clear-list" and candidate == root)
+            or (phase == "tree-mkdir" and candidate.name.startswith(".djinn-seed-"))
         ):
             expected = candidate
             calls += 1
@@ -1363,8 +1420,9 @@ def test_os_errors_name_full_component(
         patcher.setattr(paths.os, function, fail)
         with pytest.raises(OSError) as failed:
             if phase.startswith("placeholder"):
-                paths.ensure_empty_file(root, PurePosixPath("child"), directory_mode=0o700,
-                                        file_mode=0o600)
+                paths.ensure_empty_file(
+                    root, PurePosixPath("child"), directory_mode=0o700, file_mode=0o600
+                )
             elif phase.startswith("tree"):
                 descriptor = paths.open_root(root)
                 try:
@@ -1409,7 +1467,10 @@ def test_root_refusal_under_search_only_parent(tmp_path: Path, kind: str) -> Non
 @pytest.mark.parametrize("phase", ["stat", "unlink", "open", "rmdir", "reopen"])
 @pytest.mark.parametrize("nested", [False, True])
 def test_vanished_entries_are_removed_and_later_siblings_visited(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, phase: str, nested: bool,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    phase: str,
+    nested: bool,
 ) -> None:
     root, _outside = _roots(tmp_path)
     parent = root / "a" if nested else root
@@ -1429,8 +1490,11 @@ def test_vanished_entries_are_removed_and_later_siblings_visited(
     def vanish(name: Any, *args: Any, **kwargs: Any) -> Any:
         nonlocal vanished
         parent_fd = kwargs.get("dir_fd")
-        candidate = (Path(name) if parent_fd is None
-                     else Path(os.readlink(f"/proc/self/fd/{parent_fd}")) / name)
+        candidate = (
+            Path(name)
+            if parent_fd is None
+            else Path(os.readlink(f"/proc/self/fd/{parent_fd}")) / name
+        )
         if candidate == victim and not vanished:
             vanished = True
             if phase in {"open", "rmdir", "reopen"}:
@@ -1450,14 +1514,20 @@ def test_vanished_entries_are_removed_and_later_siblings_visited(
 
 @pytest.mark.parametrize("kind", ["refusal", "io", "interrupt"])
 def test_tree_cleanup_failure_keeps_primary_exception_and_note(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    kind: str,
 ) -> None:
     root, _outside = _roots(tmp_path)
     source = tmp_path / "source"
     source.mkdir()
-    primary = (paths.PathContainmentError(root / "tree", "substituted") if kind == "refusal"
-               else OSError(errno.EIO, "population failed") if kind == "io"
-               else KeyboardInterrupt("cancelled"))
+    primary = (
+        paths.PathContainmentError(root / "tree", "substituted")
+        if kind == "refusal"
+        else OSError(errno.EIO, "population failed")
+        if kind == "io"
+        else KeyboardInterrupt("cancelled")
+    )
     cleanup = PermissionError(errno.EACCES, "cleanup denied")
     real_remove = paths.remove_entry
 
@@ -1489,7 +1559,9 @@ def test_tree_cleanup_failure_keeps_primary_exception_and_note(
 @pytest.mark.skipif(os.geteuid() == 0, reason="root bypasses directory read permissions")
 @pytest.mark.parametrize("position", ["root", "child"])
 def test_mode_zero_repair_error_names_component_instead_of_proc_fd(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, position: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    position: str,
 ) -> None:
     root, _outside = _roots(tmp_path)
     victim = root if position == "root" else root / "child"

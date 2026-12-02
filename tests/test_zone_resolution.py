@@ -420,7 +420,10 @@ def test_host_provisioning_refuses_invalid_nested_bind_targets_without_mutation(
 
     after = target.lstat()
     assert (after.st_ino, after.st_uid, after.st_gid, after.st_mode) == (
-        before.st_ino, before.st_uid, before.st_gid, before.st_mode,
+        before.st_ino,
+        before.st_uid,
+        before.st_gid,
+        before.st_mode,
     )
     assert _host_tree(outside_root) == outside_before
     if invalid_entry == "wrong-kind":
@@ -525,7 +528,9 @@ def test_ensure_zone_roots_translates_a_regular_file_to_a_named_zone_error(
     root = (
         roots.config_root
         if target_side
-        else roots.local_root if zone == "local" else roots.shared_root
+        else roots.local_root
+        if zone == "local"
+        else roots.shared_root
     )
     file_path = root / component if component else config.config_root
     file_path.parent.mkdir(parents=True, exist_ok=True)
@@ -546,7 +551,10 @@ def test_ensure_zone_roots_translates_a_regular_file_to_a_named_zone_error(
     assert file_path.read_bytes() == b"not a directory"
     after = file_path.stat()
     assert (after.st_ino, after.st_uid, after.st_gid, after.st_mode) == (
-        before.st_ino, before.st_uid, before.st_gid, before.st_mode,
+        before.st_ino,
+        before.st_uid,
+        before.st_gid,
+        before.st_mode,
     )
     if component and not target_side:
         assert set(root.rglob("*")) == {
@@ -657,7 +665,9 @@ def test_zone_assignments_reject_symlinked_destination_components(
     root = (
         roots.config_root
         if target_side
-        else roots.local_root if zone == "local" else roots.shared_root
+        else roots.local_root
+        if zone == "local"
+        else roots.shared_root
     )
     link = root / component
     link.parent.mkdir(parents=True)
@@ -777,7 +787,7 @@ def test_zone_assignments_reject_entries_without_a_safe_container_target(
 @pytest.mark.parametrize(
     "contents",
     [
-        "[zones.claude\nlocal = [\"cache\"]\n",
+        '[zones.claude\nlocal = ["cache"]\n',
         '[zones.claude]\nunknown = ["cache"]\n',
     ],
 )
@@ -1047,7 +1057,11 @@ def test_provisioning_kind_specific_diagnostics_unchanged(
 @pytest.mark.parametrize("kind", ["link", "file"])
 @pytest.mark.parametrize("timing", ["before-pin", "after-pin"])
 def test_host_permission_repair_substitution_preserves_kind_and_path(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, position: str, kind: str, timing: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    position: str,
+    kind: str,
+    timing: str,
 ) -> None:
     config = _provisioning_config(tmp_path, monkeypatch)
     root = resolve_zone_roots(config).shared_root
@@ -1078,8 +1092,7 @@ def test_host_permission_repair_substitution_preserves_kind_and_path(
         nonlocal denied
         parent = kwargs.get("dir_fd")
         candidate = (
-            Path(name) if parent is None
-            else Path(os.readlink(f"/proc/self/fd/{parent}")) / name
+            Path(name) if parent is None else Path(os.readlink(f"/proc/self/fd/{parent}")) / name
         )
         is_pin = candidate == victim and flags & os.O_PATH
         if is_pin and timing == "before-pin":

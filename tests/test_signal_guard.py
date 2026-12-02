@@ -40,7 +40,9 @@ def test_missing_targets_send_nothing():
 
 def test_own_leader_and_its_group_may_be_signalled():
     process = subprocess.Popen(
-        ["sleep", "30"], stdin=subprocess.DEVNULL, start_new_session=True,
+        ["sleep", "30"],
+        stdin=subprocess.DEVNULL,
+        start_new_session=True,
     )
     try:
         os.kill(process.pid, 0)

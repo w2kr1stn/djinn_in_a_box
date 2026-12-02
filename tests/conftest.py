@@ -24,11 +24,36 @@ os.environ.pop("FORCE_COLOR", None)
 from djinn_in_a_box.config.models import AppConfig, ResourceLimits, ShellConfig
 from djinn_in_a_box.core.paths import get_project_root
 
-_MUTATING_DOCKER_VERBS = frozenset({
-    "attach", "build", "bake", "commit", "connect", "create", "disconnect", "down", "exec", "kill",
-    "load", "pause", "prune", "pull", "push", "rename", "restart", "rm", "rmi", "run", "start",
-    "stop", "tag", "unpause", "up", "update",
-})
+_MUTATING_DOCKER_VERBS = frozenset(
+    {
+        "attach",
+        "build",
+        "bake",
+        "commit",
+        "connect",
+        "create",
+        "disconnect",
+        "down",
+        "exec",
+        "kill",
+        "load",
+        "pause",
+        "prune",
+        "pull",
+        "push",
+        "rename",
+        "restart",
+        "rm",
+        "rmi",
+        "run",
+        "start",
+        "stop",
+        "tag",
+        "unpause",
+        "up",
+        "update",
+    }
+)
 
 
 @pytest.fixture(autouse=True)
@@ -201,7 +226,8 @@ def _isolate_host_workflow_trust(monkeypatch, tmp_path):
     from djinn_in_a_box.core import config_workflow
 
     monkeypatch.setattr(
-        config_workflow, "HOST_WORKFLOW_TRUST_FILE",
+        config_workflow,
+        "HOST_WORKFLOW_TRUST_FILE",
         tmp_path / "trust-home" / "host-workflow-trust.json",
     )
 
@@ -216,9 +242,14 @@ def _isolate_agent_versions(monkeypatch, tmp_path):
 @pytest.fixture
 def default_child_signals():
     """Pass as preexec_fn for children whose signal handling assumes a normal launch."""
+
     def reset():
         for signum in (
-            signal.SIGHUP, signal.SIGINT, signal.SIGQUIT, signal.SIGTERM, signal.SIGPIPE
+            signal.SIGHUP,
+            signal.SIGINT,
+            signal.SIGQUIT,
+            signal.SIGTERM,
+            signal.SIGPIPE,
         ):
             signal.signal(signum, signal.SIG_DFL)
 
@@ -243,10 +274,21 @@ def _isolate_hostctl_state(monkeypatch, tmp_path):
 @pytest.fixture(autouse=True)
 def _isolate_legacy_compose_subprocess_tests(request, monkeypatch, tmp_path):
     """Legacy Compose tests mock Docker. Dedicated Git tests exercise the real lifecycle."""
-    dedicated = {"test_git_runtime", "test_desktop", "test_desktop_runtime", "test_desktop_live",
-                 "test_hostctl", "test_hostctl_observer", "test_hostctl_doctor",
-                 "test_agent_docker", "test_agent_docker_p2", "test_post_mortem", "test_guest_run",
-                 "test_guest_sources", "test_observer_tolerance"}
+    dedicated = {
+        "test_git_runtime",
+        "test_desktop",
+        "test_desktop_runtime",
+        "test_desktop_live",
+        "test_hostctl",
+        "test_hostctl_observer",
+        "test_hostctl_doctor",
+        "test_agent_docker",
+        "test_agent_docker_p2",
+        "test_post_mortem",
+        "test_guest_run",
+        "test_guest_sources",
+        "test_observer_tolerance",
+    }
     if request.module.__name__.split(".")[-1] in dedicated:
         return
     from djinn_in_a_box.core import docker
@@ -376,21 +418,23 @@ def declared_app_config(mock_app_config: AppConfig, tmp_path: Path) -> AppConfig
         root.mkdir()
         (root / "sentinel").write_text(root.name)
     (tmp_path / "external" / ".drive-ready").touch()
-    return AppConfig.model_validate({
-        **mock_app_config.model_dump(),
-        "shared_root": tmp_path / "shared",
-        "local_root": tmp_path / "local",
-        "mounts": {
-            "journal": {"volume": True, "target": "/home/dev/journal", "backup": "data"},
-            "scratch": {"volume": True, "target": "/home/dev/scratch", "backup": "cache"},
-            "worker": {"volume": True, "target": "/home/dev/worker", "backup": "none"},
-            "archive": {
-                "source": str(tmp_path / "external"),
-                "target": "/home/dev/archive",
-                "marker": ".drive-ready",
+    return AppConfig.model_validate(
+        {
+            **mock_app_config.model_dump(),
+            "shared_root": tmp_path / "shared",
+            "local_root": tmp_path / "local",
+            "mounts": {
+                "journal": {"volume": True, "target": "/home/dev/journal", "backup": "data"},
+                "scratch": {"volume": True, "target": "/home/dev/scratch", "backup": "cache"},
+                "worker": {"volume": True, "target": "/home/dev/worker", "backup": "none"},
+                "archive": {
+                    "source": str(tmp_path / "external"),
+                    "target": "/home/dev/archive",
+                    "marker": ".drive-ready",
+                },
             },
-        },
-    })
+        }
+    )
 
 
 @pytest.fixture
@@ -407,11 +451,7 @@ def generated_overrides() -> Callable[..., list[Path]]:
             if arg != "-f":
                 continue
             path = Path(cmd[index + 1])
-            if (
-                path.parent == temp_dir
-                and path.name.startswith(prefix)
-                and path.suffix == ".yml"
-            ):
+            if path.parent == temp_dir and path.name.startswith(prefix) and path.suffix == ".yml":
                 overrides.append(path)
         return overrides
 
@@ -447,8 +487,13 @@ def _post_mortem_real_directory_guard():
             except FileNotFoundError:
                 continue
             entries[str(path.relative_to(root))] = (
-                info.st_mode, info.st_uid, info.st_gid, info.st_ino, info.st_size,
-                info.st_mtime_ns, info.st_ctime_ns,
+                info.st_mode,
+                info.st_uid,
+                info.st_gid,
+                info.st_ino,
+                info.st_size,
+                info.st_mtime_ns,
+                info.st_ctime_ns,
             )
             if stat.S_ISDIR(info.st_mode):
                 pending.extend(path.iterdir())

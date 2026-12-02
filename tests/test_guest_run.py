@@ -32,12 +32,15 @@ VALID = {
 
 def run_object():
     return {
-        "Id": DOCKER_ID, "Name": "/" + NAME,
-        "Config": {"Labels": {
-            host_runtime.RUN_LABEL: RUN_ID,
-            "com.docker.compose.project": docker.COMPOSE_PROJECT,
-            "com.docker.compose.service": "dev",
-        }},
+        "Id": DOCKER_ID,
+        "Name": "/" + NAME,
+        "Config": {
+            "Labels": {
+                host_runtime.RUN_LABEL: RUN_ID,
+                "com.docker.compose.project": docker.COMPOSE_PROJECT,
+                "com.docker.compose.service": "dev",
+            }
+        },
         "State": {"Running": True},
     }
 
@@ -84,17 +87,37 @@ def test_guest_does_not_touch_dev_runtime(guest, monkeypatch, outcome, dev_runni
     root.mkdir(parents=True, exist_ok=True)
     (root / "private").mkdir()
     (root / "private/agent.sock").write_bytes(b"runtime sentinel")
-    (root / host_runtime.STATE_FILE).write_text(json.dumps({
-        "generation": "unchanged", "observer_pid": -1, "dev_running": dev_running,
-    }))
+    (root / host_runtime.STATE_FILE).write_text(
+        json.dumps(
+            {
+                "generation": "unchanged",
+                "observer_pid": -1,
+                "dev_running": dev_running,
+            }
+        )
+    )
     (root / "creator.lock").write_text("unchanged")
     before = tree_hash(root)
-    write_json(objects, {"djinn": {
-        "Id": "dev-id", "Name": "/djinn", "State": {"Running": dev_running},
-    }})
+    write_json(
+        objects,
+        {
+            "djinn": {
+                "Id": "dev-id",
+                "Name": "/djinn",
+                "State": {"Running": dev_running},
+            }
+        },
+    )
     for module, names in (
-        (docker, ["git_runtime", "_prepare_companions", "_require_agent_observer",
-                  "_guard_dev_creation"]),
+        (
+            docker,
+            [
+                "git_runtime",
+                "_prepare_companions",
+                "_require_agent_observer",
+                "_guard_dev_creation",
+            ],
+        ),
         (host_runtime, ["creation_guard", "read_state", "save_state"]),
         (hostctl, ["guard_dev_start"]),
         (host_runtime.GitRuntime, ["begin_creation", "add_to_fragment"]),
@@ -147,19 +170,23 @@ def test_identity_fragment_and_frozen_inputs(guest, monkeypatch):
     result = docker.compose_run(
         config,
         docker.ContainerOptions(docker_mode=docker.DockerMode.DIRECT, firewall_enabled=True),
-        interactive=False, command="echo guest", env={"PROMPT": "hello"},
+        interactive=False,
+        command="echo guest",
+        env={"PROMPT": "hello"},
     )
     assert result.owner is None and result.returncode == 0
     assert result.stdout == "guest output\n" and result.stderr == "guest diagnostic\n"
     render.assert_called_once_with(config)
     (pre, pre_kw), (run, run_kw) = invocations
-    assert pre[:pre.index("config")] == run[:run.index("run")]
+    assert pre[: pre.index("config")] == run[: run.index("run")]
     assert pre_kw["env"] == run_kw["env"] and pre_kw["env"] is run_kw["env"]
     assert pre_kw["cwd"] == run_kw["cwd"] == docker.get_project_root()
     assert pre_kw["timeout"] == 30 and run_kw["stdin"] is subprocess.DEVNULL
     file_names = [Path(run[i + 1]).name for i, value in enumerate(run) if value == "-f"]
     assert file_names[:-1] == [
-        "docker-compose.yml", "docker-compose.desktop.yml", "docker-compose.docker-direct.yml",
+        "docker-compose.yml",
+        "docker-compose.desktop.yml",
+        "docker-compose.docker-direct.yml",
         "docker-compose.run.yml",
     ]
     name = run[run.index("--name") + 1]
@@ -202,8 +229,10 @@ def test_egress_guest_preflight_and_launch_share_fragment(guest, monkeypatch):
 
     monkeypatch.setattr(subprocess, "run", run)
     result = docker.compose_run(
-        config, docker.ContainerOptions(egress=plan, firewall_enabled=True),
-        interactive=False, command="agent",
+        config,
+        docker.ContainerOptions(egress=plan, firewall_enabled=True),
+        interactive=False,
+        command="agent",
     )
     assert result.returncode == 0
     (preflight, preflight_path, preflight_fragment), (launch, launch_path, launch_fragment) = (
@@ -230,7 +259,10 @@ def test_non_dev_headless_keeps_existing_path(guest, monkeypatch):
     execute = Mock(return_value=subprocess.CompletedProcess([], 0, "other-service", ""))
     monkeypatch.setattr(subprocess, "run", execute)
     result = docker.compose_run(
-        config, docker.ContainerOptions(), interactive=False, service="probe",
+        config,
+        docker.ContainerOptions(),
+        interactive=False,
+        service="probe",
     )
     argv = execute.call_args.args[0]
     assert argv[argv.index("--name") + 1] == "djinn-probe"
@@ -243,7 +275,8 @@ def test_core_refuses_agent_docker_before_side_effects(mock_app_config, monkeypa
     monkeypatch.setattr(docker, "validate_managed_bind_sources", Mock(side_effect=AssertionError))
     with pytest.raises(RuntimeMountSpecificationError, match="agent Docker daemon"):
         docker.compose_run(
-            mock_app_config, docker.ContainerOptions(docker_mode=docker.DockerMode.AGENT),
+            mock_app_config,
+            docker.ContainerOptions(docker_mode=docker.DockerMode.AGENT),
             interactive=False,
         )
 
@@ -257,16 +290,42 @@ def test_preflight_accepts_only_default(guest_compose, networks):
     response.stdout = json.dumps(model)
     frozen = {"HOME": "/frozen"}
     assert docker._run_preflight(["-p", "test"], config, Path("/project"), frozen) == model
-    assert invocations == [(["-p", "test", "config", "--format", "json"], {
-        "config": config, "cwd": Path("/project"), "timeout": 30, "env": frozen,
-    })]
+    assert invocations == [
+        (
+            ["-p", "test", "config", "--format", "json"],
+            {
+                "config": config,
+                "cwd": Path("/project"),
+                "timeout": 30,
+                "env": frozen,
+            },
+        )
+    ]
 
 
-@pytest.mark.parametrize("case", [
-    "extra-network", "absent-networks", "null-networks", "string-networks", "network-mode",
-    "absent-service", "null-service", "absent-default", "null-default", "list-default", "renamed",
-    "external", "driver", "driver-opts", "ipam", "null-ipam", "extra-key", "non-json",
-])
+@pytest.mark.parametrize(
+    "case",
+    [
+        "extra-network",
+        "absent-networks",
+        "null-networks",
+        "string-networks",
+        "network-mode",
+        "absent-service",
+        "null-service",
+        "absent-default",
+        "null-default",
+        "list-default",
+        "renamed",
+        "external",
+        "driver",
+        "driver-opts",
+        "ipam",
+        "null-ipam",
+        "extra-key",
+        "non-json",
+    ],
+)
 def test_preflight_refuses_bad_network(guest_compose, case):
     config, response, _ = guest_compose
     model = copy.deepcopy(VALID)
@@ -330,7 +389,7 @@ def test_preflight_resolution_reports_last_error(guest_compose):
     diagnostic = 'service "dev" refers to undefined network missing: invalid compose project'
     response.stderr = (
         'WARN[0000] The "X" variable is not set. Defaulting to a blank string.\n'
-        f'\n{diagnostic}\n  \n'
+        f"\n{diagnostic}\n  \n"
     )
     with pytest.raises(docker.RunRefusedError) as caught:
         docker._run_preflight([], config, Path("/project"), {})
@@ -339,10 +398,14 @@ def test_preflight_resolution_reports_last_error(guest_compose):
     )
 
 
-@pytest.mark.parametrize("exc", [
-    OSError("spawn failed"), UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid"),
-    subprocess.SubprocessError("subprocess failed"),
-])
+@pytest.mark.parametrize(
+    "exc",
+    [
+        OSError("spawn failed"),
+        UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid"),
+        subprocess.SubprocessError("subprocess failed"),
+    ],
+)
 def test_preflight_converts_unexpected_failures(guest_compose, monkeypatch, exc):
     config, _, _ = guest_compose
     monkeypatch.setattr(docker, "_run_compose", Mock(side_effect=exc))
@@ -363,18 +426,37 @@ def test_preflight_refusal_starts_no_container(guest):
     assert not any("run" in call or call[0] in {"stop", "rm"} for call in calls(log))
 
 
-@pytest.mark.parametrize("case", ["absent", "leftover", "stop-timeout", "already-removing",
-                                  "rm-gone", "rm-error", "inspect-error"])
+@pytest.mark.parametrize(
+    "case",
+    [
+        "absent",
+        "leftover",
+        "stop-timeout",
+        "already-removing",
+        "rm-gone",
+        "rm-error",
+        "inspect-error",
+    ],
+)
 def test_cleanup_steps(guest, monkeypatch, case):
     _, _, objects, log = guest
     if case != "absent":
         write_json(objects, {NAME: run_object()})
     if case == "already-removing":
-        behavior(guest, errors={f"rm -f {DOCKER_ID}":
-            f"Error response from daemon: removal of container {DOCKER_ID} is already in progress"})
+        behavior(
+            guest,
+            errors={
+                f"rm -f {DOCKER_ID}": f"Error response from daemon: removal of container "
+                f"{DOCKER_ID} is already in progress"
+            },
+        )
     elif case == "rm-gone":
-        behavior(guest, errors={f"rm -f {DOCKER_ID}":
-            f"Error response from daemon: No such container: {DOCKER_ID}"})
+        behavior(
+            guest,
+            errors={
+                f"rm -f {DOCKER_ID}": f"Error response from daemon: No such container: {DOCKER_ID}"
+            },
+        )
     elif case == "rm-error":
         behavior(guest, errors={f"rm -f {DOCKER_ID}": "permission denied"})
     elif case == "inspect-error":
@@ -428,9 +510,18 @@ def test_cleanup_strict_absence_wording(guest, monkeypatch, capsys, phase, messa
         assert not json.loads(objects.read_text())
 
 
-@pytest.mark.parametrize("field", [
-    "name", "label", "project", "service", "docker-id", "empty-id", "null-id",
-])
+@pytest.mark.parametrize(
+    "field",
+    [
+        "name",
+        "label",
+        "project",
+        "service",
+        "docker-id",
+        "empty-id",
+        "null-id",
+    ],
+)
 def test_cleanup_rejects_foreign_identity(guest, capsys, field):
     _, _, objects, log = guest
     obj = run_object()
@@ -443,8 +534,11 @@ def test_cleanup_rejects_foreign_identity(guest, capsys, field):
         identifier = DOCKER_ID
         obj["Id"] = "replacement-id"
     else:
-        key = {"label": host_runtime.RUN_LABEL, "project": "com.docker.compose.project",
-               "service": "com.docker.compose.service"}[field]
+        key = {
+            "label": host_runtime.RUN_LABEL,
+            "project": "com.docker.compose.project",
+            "service": "com.docker.compose.service",
+        }[field]
         obj["Config"]["Labels"][key] = "foreign"
     write_json(objects, {identifier if field == "docker-id" else NAME: obj})
     malformed = field in {"empty-id", "null-id"}
@@ -464,10 +558,13 @@ def test_cleanup_warnings_preserve_daemon_text(guest, capsys, message):
     _, _, objects, log = guest
     write_json(objects, {NAME: run_object()})
     diagnostic = f"Error response from daemon: {message}"
-    behavior(guest, errors={
-        f"stop -t 10 {DOCKER_ID}": diagnostic,
-        f"rm -f {DOCKER_ID}": diagnostic,
-    })
+    behavior(
+        guest,
+        errors={
+            f"stop -t 10 {DOCKER_ID}": diagnostic,
+            f"rm -f {DOCKER_ID}": diagnostic,
+        },
+    )
     assert not docker._remove_run(RUN_ID, 10)
     stderr = capsys.readouterr().err
     assert stderr.count(message) == 2
@@ -480,8 +577,11 @@ def test_cleanup_warnings_preserve_daemon_text(guest, capsys, message):
 def test_warning_failure_cannot_interrupt_cleanup(guest, monkeypatch):
     _, _, objects, log = guest
     write_json(objects, {NAME: run_object()})
-    behavior(guest, errors={f"stop -t 10 {DOCKER_ID}": "stop failed"},
-             post_stop_error="inspection unavailable")
+    behavior(
+        guest,
+        errors={f"stop -t 10 {DOCKER_ID}": "stop failed"},
+        post_stop_error="inspection unavailable",
+    )
     warned = []
 
     def broken(message):
@@ -512,8 +612,9 @@ def test_cleanup_warning_preserves_run_result(guest, capsys, rc):
     assert "djinn clean" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("number", [signal.SIGINT, signal.SIGTERM, signal.SIGHUP],
-                         ids=["int", "term", "hup"])
+@pytest.mark.parametrize(
+    "number", [signal.SIGINT, signal.SIGTERM, signal.SIGHUP], ids=["int", "term", "hup"]
+)
 @pytest.mark.parametrize("phase", ["preflight", "run"])
 def test_signal_real_cli_cleans_up(guest, tmp_path, number, phase):
     _, binary, objects, log = guest
@@ -525,7 +626,11 @@ def test_signal_real_cli_cleans_up(guest, tmp_path, number, phase):
         script = binary.read_text()
         marker = "    elif args[0] == 'compose' and 'config' in args:\n"
         assert marker in script
-        binary.write_text(script.replace(marker, marker + '''\
+        binary.write_text(
+            script.replace(
+                marker,
+                marker
+                + """\
         (store.parent / 'preflight-ready').write_text(args[-4])
         with log.open('a') as stream:
             stream.write(json.dumps(args) + '\\n')
@@ -534,9 +639,11 @@ def test_signal_real_cli_cleans_up(guest, tmp_path, number, phase):
         while os.getppid() == parent:
             time.sleep(0.02)
         sys.exit(0)
-'''))
+""",
+            )
+        )
     # The real CLI runs in-process in this child; only external preparation is stubbed.
-    wrapper = '''
+    wrapper = """
 import os, pwd, signal, sys
 sys.path = [entry for entry in sys.path if entry not in ("", os.getcwd())]
 from pathlib import Path
@@ -553,10 +660,13 @@ docker.get_shell_mount_args = lambda *a: []
 from djinn_in_a_box.cli.djinn import app
 signal.signal(signal.SIGINT, signal.default_int_handler)
 app()
-'''
+"""
     environment = {
-        **os.environ, "PATH": str(binary.parent) + os.pathsep + "/usr/bin:/bin",
-        "HOME": str(home), "XDG_STATE_HOME": str(state), "DJINN_CONFIG_ROOT": str(config),
+        **os.environ,
+        "PATH": str(binary.parent) + os.pathsep + "/usr/bin:/bin",
+        "HOME": str(home),
+        "XDG_STATE_HOME": str(state),
+        "DJINN_CONFIG_ROOT": str(config),
         "DJINN_TEST_PASSWD_HOME": str(home),
         "TMPDIR": str(tmp_path),
         "PYTHONPATH": str(Path(docker.__file__).resolve().parents[2]),
@@ -565,7 +675,11 @@ app()
     workspace.mkdir()
     child = subprocess.Popen(
         [sys.executable, "-c", wrapper, "run", "codex", "inspect"],
-        env=environment, cwd=workspace, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        env=environment,
+        cwd=workspace,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
     )
     try:
         deadline = time.monotonic() + 10
@@ -602,15 +716,33 @@ app()
 @pytest.mark.parametrize("agent_state", [False, True])
 def test_clean_removes_runs_before_agent_check(guest, monkeypatch, agent_state):
     _, _, objects, log = guest
-    write_json(objects, {NAME: run_object(), "run-network": {
-        "Id": "network-id", "Labels": {"com.docker.compose.project": docker.COMPOSE_PROJECT,
-                                        "com.docker.compose.network": "default"},
-    }})
+    write_json(
+        objects,
+        {
+            NAME: run_object(),
+            "run-network": {
+                "Id": "network-id",
+                "Labels": {
+                    "com.docker.compose.project": docker.COMPOSE_PROJECT,
+                    "com.docker.compose.network": "default",
+                },
+            },
+        },
+    )
     data = json.loads(objects.read_text())
     data["djinn-in-a-box_default"] = data.pop("run-network")
     write_json(objects, data)
-    state = {"generation": "generation", "resources": {}, "observer_pid": -1,
-             "observer_token": "token", "agent_docker": {}} if agent_state else None
+    state = (
+        {
+            "generation": "generation",
+            "resources": {},
+            "observer_pid": -1,
+            "observer_token": "token",
+            "agent_docker": {},
+        }
+        if agent_state
+        else None
+    )
     monkeypatch.setattr(host_runtime, "read_state", lambda root: state)
     monkeypatch.setattr(host_runtime, "cleanup_owned", lambda *a: True)
     monkeypatch.setattr(host_runtime, "clear_state", lambda *a: None)
@@ -632,8 +764,13 @@ def test_clean_removes_runs_before_agent_check(guest, monkeypatch, agent_state):
     assert recorded == [True]
     commands = calls(log)
     assert [
-        "ps", "-aq", "--no-trunc", "--filter",
-        "label=com.docker.compose.project=djinn-in-a-box", "--filter", "label=djinn.run",
+        "ps",
+        "-aq",
+        "--no-trunc",
+        "--filter",
+        "label=com.docker.compose.project=djinn-in-a-box",
+        "--filter",
+        "label=djinn.run",
     ] in commands
     assert ["stop", "-t", "3", DOCKER_ID] in commands
     assert ["rm", "-f", DOCKER_ID] in commands
@@ -646,15 +783,28 @@ def test_clean_removes_runs_before_agent_check(guest, monkeypatch, agent_state):
 @pytest.mark.parametrize("agent_state", [False, True])
 @pytest.mark.parametrize("foreign_label", ["project", "network"])
 def test_clean_warns_for_foreign_run_and_network(
-    guest, monkeypatch, capsys, agent_state, foreign_label,
+    guest,
+    monkeypatch,
+    capsys,
+    agent_state,
+    foreign_label,
 ):
     _, binary, objects, log = guest
     obj = run_object()
     obj["Config"]["Labels"][host_runtime.RUN_LABEL] = "aaaaaaaaaaaa"
-    write_json(objects, {NAME: obj, "djinn-in-a-box_default": {
-        "Id": "foreign-network", "Labels": {"com.docker.compose.project": "foreign",
-                                             "com.docker.compose.network": "default"},
-    }})
+    write_json(
+        objects,
+        {
+            NAME: obj,
+            "djinn-in-a-box_default": {
+                "Id": "foreign-network",
+                "Labels": {
+                    "com.docker.compose.project": "foreign",
+                    "com.docker.compose.network": "default",
+                },
+            },
+        },
+    )
     data = json.loads(objects.read_text())
     data["djinn-in-a-box_default"]["Labels"] = {
         "com.docker.compose.project": (
@@ -717,8 +867,9 @@ def test_network_absence_uses_engine_wording(guest, monkeypatch):
 
 def test_fake_storage_roots_and_filters(guest):
     _, binary, objects, _ = guest
-    info = subprocess.run([str(binary), "info", "--format", "{{json .}}"],
-                          capture_output=True, text=True, check=True)
+    info = subprocess.run(
+        [str(binary), "info", "--format", "{{json .}}"], capture_output=True, text=True, check=True
+    )
     assert json.loads(info.stdout)["DockerRootDir"].endswith("docker-data")
     write_json(objects, {"volume": {"Name": "volume", "Mountpoint": "/backing"}})
     assert (
@@ -732,10 +883,18 @@ def test_fake_storage_roots_and_filters(guest):
     foreign["Id"] = "foreign-id"
     foreign["Config"]["Labels"]["com.docker.compose.project"] = "foreign"
     write_json(objects, {NAME: run_object(), "unlabelled": unlabelled, "foreign": foreign})
-    listed = docker._run_captured([
-        str(binary), "ps", "-aq", "--no-trunc", "--filter",
-        "label=com.docker.compose.project=djinn-in-a-box", "--filter", "label=djinn.run",
-    ])
+    listed = docker._run_captured(
+        [
+            str(binary),
+            "ps",
+            "-aq",
+            "--no-trunc",
+            "--filter",
+            "label=com.docker.compose.project=djinn-in-a-box",
+            "--filter",
+            "label=djinn.run",
+        ]
+    )
     assert listed.success and listed.stdout.split() == [DOCKER_ID]
 
 
@@ -753,8 +912,9 @@ def test_cleanup_masks_signals_and_bounds_commands(guest, monkeypatch):
     observed = []
 
     def run(argv, **kwargs):
-        handlers = [signal.getsignal(number)
-                    for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)]
+        handlers = [
+            signal.getsignal(number) for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+        ]
         observed.append((argv, kwargs, handlers))
         return execute(argv, **kwargs)
 
@@ -811,10 +971,18 @@ def test_guest_execution_converts_term_and_hup(guest, monkeypatch):
 
 def test_clean_network_remove_failure(guest, monkeypatch, capsys):
     _, _, objects, _ = guest
-    write_json(objects, {"djinn-in-a-box_default": {
-        "Id": "network-id", "Labels": {"com.docker.compose.project": docker.COMPOSE_PROJECT,
-                                        "com.docker.compose.network": "default"},
-    }})
+    write_json(
+        objects,
+        {
+            "djinn-in-a-box_default": {
+                "Id": "network-id",
+                "Labels": {
+                    "com.docker.compose.project": docker.COMPOSE_PROJECT,
+                    "com.docker.compose.network": "default",
+                },
+            }
+        },
+    )
     behavior(guest, errors={"network rm network-id": "permission denied"})
     monkeypatch.setattr(host_runtime, "read_state", lambda root: None)
     monkeypatch.setattr(hostctl, "stop_helper_locked", lambda **k: None)

@@ -12,14 +12,19 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-PINS = {"CLAUDE_CODE_VERSION": "2.1.300", "CODEX_VERSION": "0.161.0",
-        "OPENCODE_VERSION": "2.0.25"}
-TOOL_PINS = {"OH_MY_ZSH_COMMIT": "a" * 40,
-             "OH_MY_ZSH_SHA256": hashlib.sha256(b"fixture archive bytes").hexdigest(),
-             "OH_MY_POSH_VERSION": "31.9.2", "OH_MY_POSH_SHA256": "b" * 64,
-             "FNM_VERSION": "1.39.1", "FNM_SHA256": "c" * 64}
-TOOL_DEFAULTS = {name: "1" * (40 if name.endswith("COMMIT") else 64)
-                 if not name.endswith("VERSION") else "1.0.0" for name in TOOL_PINS}
+PINS = {"CLAUDE_CODE_VERSION": "2.1.300", "CODEX_VERSION": "0.161.0", "OPENCODE_VERSION": "2.0.25"}
+TOOL_PINS = {
+    "OH_MY_ZSH_COMMIT": "a" * 40,
+    "OH_MY_ZSH_SHA256": hashlib.sha256(b"fixture archive bytes").hexdigest(),
+    "OH_MY_POSH_VERSION": "31.9.2",
+    "OH_MY_POSH_SHA256": "b" * 64,
+    "FNM_VERSION": "1.39.1",
+    "FNM_SHA256": "c" * 64,
+}
+TOOL_DEFAULTS = {
+    name: "1" * (40 if name.endswith("COMMIT") else 64) if not name.endswith("VERSION") else "1.0.0"
+    for name in TOOL_PINS
+}
 UV_URL = "https://api.github.com/repos/astral-sh/uv/releases/latest"
 
 NPM_FAILURE = (
@@ -57,45 +62,60 @@ def script_env(tmp_path):
     calls = tmp_path / "npm-calls"
     npm = bindir / "npm"
     npm.write_text(
-        '#!/bin/bash\n'
+        "#!/bin/bash\n"
         'printf "%s\\n" "$*" >> "$npm_calls"\n'
         'if [[ "$1" != view || "$3" != version || "$#" != 3 ]]; then exit 2; fi\n'
         'if [[ "${npm_notice:-}" == 1 ]]; then\n'
         '  printf "npm notice New major version of npm available! 11.0.0 -> 12.0.0\\n" >&2\n'
-        'fi\n'
+        "fi\n"
         'case "$2" in\n'
         '  @anthropic-ai/claude-code) printf "%s\\n" "${claude_value:-2.1.300}" ;;\n'
-        '  @openai/codex)\n'
+        "  @openai/codex)\n"
         '    if [[ "${npm_failure:-}" == network ]]; then\n'
         f"      printf '%s' '{NPM_FAILURE}' >&2; exit 1\n"
-        '    fi\n'
+        "    fi\n"
         '    printf "%s\\n" "${codex_value:-0.161.0}" ;;\n'
-        '  @opencode/cli)\n'
+        "  @opencode/cli)\n"
         '    if [[ "${npm_failure:-}" == missing ]]; then\n'
         f"      printf '%s' '{NPM_MISSING_PACKAGE}' >&2; exit 1\n"
-        '    fi\n'
+        "    fi\n"
         '    printf "%s\\n" "${opencode_value:-2.0.25}" ;;\n'
-        '  *) exit 2 ;;\n'
-        'esac\n'
+        "  *) exit 2 ;;\n"
+        "esac\n"
     )
     npm.chmod(0o755)
-    env = {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}", "npm_calls": str(calls),
-           "TERM": "dumb", "NO_COLOR": "1",
-           "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+    env = {
+        **os.environ,
+        "PATH": f"{bindir}:{os.environ['PATH']}",
+        "npm_calls": str(calls),
+        "TERM": "dumb",
+        "NO_COLOR": "1",
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_CONFIG_NOSYSTEM": "1",
+    }
     curl_data = tmp_path / "curl-data.json"
-    curl_data.write_text(json.dumps({
-        UV_URL: json.dumps({"tag_name": "0.13.4"}),
-        "https://api.github.com/repos/JanDeDobbeleer/oh-my-posh/releases/latest":
-            json.dumps({"tag_name": "v31.9.2"}),
-        "https://github.com/JanDeDobbeleer/oh-my-posh/releases/download/v31.9.2/checksums.txt":
-            "b" * 64 + "  posh-linux-amd64\n",
-        "https://api.github.com/repos/Schniz/fnm/releases/latest": json.dumps({
-            "tag_name": "v1.39.1",
-            "assets": [{"name": "fnm-linux.zip", "digest": "sha256:" + "c" * 64}]}),
-        "https://api.github.com/repos/ohmyzsh/ohmyzsh/commits/master":
-            json.dumps({"sha": "a" * 40}),
-        "https://codeload.github.com/ohmyzsh/ohmyzsh/tar.gz/" + "a" * 40: "fixture archive bytes",
-    }))
+    curl_data.write_text(
+        json.dumps(
+            {
+                UV_URL: json.dumps({"tag_name": "0.13.4"}),
+                "https://api.github.com/repos/JanDeDobbeleer/oh-my-posh/"
+                "releases/latest": json.dumps({"tag_name": "v31.9.2"}),
+                "https://github.com/JanDeDobbeleer/oh-my-posh/"
+                "releases/download/v31.9.2/checksums.txt": "b" * 64 + "  posh-linux-amd64\n",
+                "https://api.github.com/repos/Schniz/fnm/releases/latest": json.dumps(
+                    {
+                        "tag_name": "v1.39.1",
+                        "assets": [{"name": "fnm-linux.zip", "digest": "sha256:" + "c" * 64}],
+                    }
+                ),
+                "https://api.github.com/repos/ohmyzsh/ohmyzsh/commits/master": json.dumps(
+                    {"sha": "a" * 40}
+                ),
+                "https://codeload.github.com/ohmyzsh/ohmyzsh/tar.gz/"
+                + "a" * 40: "fixture archive bytes",
+            }
+        )
+    )
     env.update(curl_data=str(curl_data), curl_calls=str(tmp_path / "curl-calls"))
     curl = bindir / "curl"
     curl.write_text(
@@ -128,14 +148,23 @@ def script_env(tmp_path):
 
 
 def snapshot(project):
-    return {str(p.relative_to(project)): p.read_bytes() if p.is_file() else None
-            for p in project.rglob("*") if ".git" not in p.relative_to(project).parts}
+    return {
+        str(p.relative_to(project)): p.read_bytes() if p.is_file() else None
+        for p in project.rglob("*")
+        if ".git" not in p.relative_to(project).parts
+    }
 
 
 def run_script(project, env, *args):
     return subprocess.run(
-        [str(project / "scripts/update-agents.sh"), *args], cwd=project, env=env,
-        stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10, check=False,
+        [str(project / "scripts/update-agents.sh"), *args],
+        cwd=project,
+        env=env,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=False,
     )
 
 
@@ -146,9 +175,7 @@ def test_print_outputs_exact_agent_set_without_writes(script_env):
     env["forbidden_calls"] = str(forbidden_calls)
     for name in ("grep", "sed", "git", "curl"):
         executable = Path(env["npm_calls"]).parent / "bin" / name
-        executable.write_text(
-            '#!/bin/bash\nprintf "%s\\n" "$0 $*" >> "$forbidden_calls"\nexit 1\n'
-        )
+        executable.write_text('#!/bin/bash\nprintf "%s\\n" "$0 $*" >> "$forbidden_calls"\nexit 1\n')
         executable.chmod(0o755)
     result = run_script(project, env, "--print")
     assert result.returncode == 0, result.stderr
@@ -157,7 +184,8 @@ def test_print_outputs_exact_agent_set_without_writes(script_env):
     assert result.stderr == ""
     assert len(result.stdout.splitlines()) == 3
     assert set(calls.read_text().splitlines()) == {
-        "view @anthropic-ai/claude-code version", "view @openai/codex version",
+        "view @anthropic-ai/claude-code version",
+        "view @openai/codex version",
         "view @opencode/cli version",
     }
     assert snapshot(project) == before
@@ -175,8 +203,11 @@ def test_print_failure_exits_nonzero_without_writes(script_env, failure):
     elif failure in {"network", "missing"}:
         env["npm_failure"] = failure
     else:
-        env["codex_value"] = {"beta": "0.161.0-beta", "metadata": "0.161.0+meta",
-                              "bad": "not-a-version"}[failure]
+        env["codex_value"] = {
+            "beta": "0.161.0-beta",
+            "metadata": "0.161.0+meta",
+            "bad": "not-a-version",
+        }[failure]
     result = run_script(project, env, "--print")
     assert result.returncode != 0
     assert result.stderr
@@ -188,13 +219,16 @@ def test_print_failure_exits_nonzero_without_writes(script_env, failure):
         assert "npm: command not found" in result.stderr
     else:
         assert "Invalid version format" in result.stderr
-    assert all(re.fullmatch(r"[A-Z0-9_]+=[0-9]+\.[0-9]+\.[0-9]+", line)
-               for line in result.stdout.splitlines())
+    assert all(
+        re.fullmatch(r"[A-Z0-9_]+=[0-9]+\.[0-9]+\.[0-9]+", line)
+        for line in result.stdout.splitlines()
+    )
     assert snapshot(project) == before
 
 
-@pytest.mark.parametrize("args", [("--unknown",), ("--print", "--extra"),
-                                 ("--print", "--print"), ("extra", "--print")])
+@pytest.mark.parametrize(
+    "args", [("--unknown",), ("--print", "--extra"), ("--print", "--print"), ("extra", "--print")]
+)
 def test_unknown_arguments_are_rejected(script_env, args):
     project, env, calls = script_env
     before = snapshot(project)
@@ -209,12 +243,33 @@ def test_unknown_arguments_are_rejected(script_env, args):
 def test_maintainer_mode_updates_temp_dockerfile(script_env):
     project, env, _ = script_env
     git_env = {**env, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
-    for argv in (["git", "init", "-q"], ["git", "add", "."],
-                 ["git", "-c", "user.name=Test Operator", "-c", "user.email=test@example.com",
-                  "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false",
-                  "commit", "-qm", "baseline"]):
-        subprocess.run(argv, cwd=project, env=git_env, stdin=subprocess.DEVNULL,
-                       capture_output=True, timeout=10, check=True)
+    for argv in (
+        ["git", "init", "-q"],
+        ["git", "add", "."],
+        [
+            "git",
+            "-c",
+            "user.name=Test Operator",
+            "-c",
+            "user.email=test@example.com",
+            "-c",
+            "core.hooksPath=/dev/null",
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "-qm",
+            "baseline",
+        ],
+    ):
+        subprocess.run(
+            argv,
+            cwd=project,
+            env=git_env,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            timeout=10,
+            check=True,
+        )
     result = run_script(project, env)
     assert result.returncode == 0, result.stderr
     assert (project / "Dockerfile").read_text() == "".join(
@@ -261,11 +316,15 @@ def test_print_preserves_redirected_output_and_diagnostics(script_env, redirect)
     logfile.write_text("Existing diagnostics\n")
     with logfile.open("a") as stream:
         result = subprocess.run(
-            [str(project / "scripts/update-agents.sh"), "--print"], cwd=project, env=env,
+            [str(project / "scripts/update-agents.sh"), "--print"],
+            cwd=project,
+            env=env,
             stdin=subprocess.DEVNULL,
             stdout=stream if redirect == "combined" else subprocess.PIPE,
             stderr=subprocess.STDOUT if redirect == "combined" else stream,
-            text=True, timeout=10, check=False,
+            text=True,
+            timeout=10,
+            check=False,
         )
     log = logfile.read_text()
     assert log.startswith("Existing diagnostics\n")
@@ -288,25 +347,42 @@ def dockerfile_pins(project):
     return dict(re.findall(r"^ARG ([A-Z0-9_]+)=(.*)$", (project / "Dockerfile").read_text(), re.M))
 
 
-@pytest.mark.parametrize("tool,problem", [
-    ("oh-my-posh", "newline"), ("oh-my-posh", "nul"),
-    ("oh-my-posh", "bad-tag"), ("oh-my-posh", "missing"), ("oh-my-posh", "duplicate"),
-    ("oh-my-posh", "bad-hash"), ("oh-my-posh", "extra-field"), ("oh-my-posh", "network"),
-    ("fnm", "newline"), ("fnm", "nul"),
-    ("fnm", "bad-tag"), ("fnm", "missing"), ("fnm", "duplicate"),
-    ("fnm", "digest-newline"),
-    ("fnm", "bad-hash"), ("fnm", "wrong-algorithm"), ("fnm", "null-digest"),
-    ("oh-my-zsh", "newline"), ("oh-my-zsh", "nul"),
-    ("oh-my-zsh", "bad-commit"), ("oh-my-zsh", "network"),
-    ("oh-my-zsh", "archive-failure"),
-])
+@pytest.mark.parametrize(
+    "tool,problem",
+    [
+        ("oh-my-posh", "newline"),
+        ("oh-my-posh", "nul"),
+        ("oh-my-posh", "bad-tag"),
+        ("oh-my-posh", "missing"),
+        ("oh-my-posh", "duplicate"),
+        ("oh-my-posh", "bad-hash"),
+        ("oh-my-posh", "extra-field"),
+        ("oh-my-posh", "network"),
+        ("fnm", "newline"),
+        ("fnm", "nul"),
+        ("fnm", "bad-tag"),
+        ("fnm", "missing"),
+        ("fnm", "duplicate"),
+        ("fnm", "digest-newline"),
+        ("fnm", "bad-hash"),
+        ("fnm", "wrong-algorithm"),
+        ("fnm", "null-digest"),
+        ("oh-my-zsh", "newline"),
+        ("oh-my-zsh", "nul"),
+        ("oh-my-zsh", "bad-commit"),
+        ("oh-my-zsh", "network"),
+        ("oh-my-zsh", "archive-failure"),
+    ],
+)
 def test_failed_tool_pair_is_unchanged_while_other_pairs_update(script_env, tool, problem):
     project, env, _ = script_env
     datafile = Path(env["curl_data"])
     data = json.loads(datafile.read_text())
-    apis = {"oh-my-posh": "https://api.github.com/repos/JanDeDobbeleer/oh-my-posh/releases/latest",
-            "fnm": "https://api.github.com/repos/Schniz/fnm/releases/latest",
-            "oh-my-zsh": "https://api.github.com/repos/ohmyzsh/ohmyzsh/commits/master"}
+    apis = {
+        "oh-my-posh": "https://api.github.com/repos/JanDeDobbeleer/oh-my-posh/releases/latest",
+        "fnm": "https://api.github.com/repos/Schniz/fnm/releases/latest",
+        "oh-my-zsh": "https://api.github.com/repos/ohmyzsh/ohmyzsh/commits/master",
+    }
     api = apis[tool]
     release = json.loads(data[api])
     if problem in {"newline", "nul"}:
@@ -315,15 +391,20 @@ def test_failed_tool_pair_is_unchanged_while_other_pairs_update(script_env, tool
     elif problem == "bad-tag":
         release["tag_name"] = "v1.2.3-beta"
         if tool == "oh-my-posh":
-            url = ("https://github.com/JanDeDobbeleer/oh-my-posh/releases/download/"
-                   "v1.2.3-beta/checksums.txt")
+            url = (
+                "https://github.com/JanDeDobbeleer/oh-my-posh/releases/download/"
+                "v1.2.3-beta/checksums.txt"
+            )
             data[url] = "b" * 64 + "  posh-linux-amd64\n"
     elif tool == "oh-my-posh" and problem != "network":
         url = "https://github.com/JanDeDobbeleer/oh-my-posh/releases/download/v31.9.2/checksums.txt"
         good = data[url]
-        data[url] = {"missing": "b" * 64 + "  other-binary\n", "duplicate": good * 2,
-                     "bad-hash": "z" * 64 + "  posh-linux-amd64\n",
-                     "extra-field": good.strip() + " trailing\n"}[problem]
+        data[url] = {
+            "missing": "b" * 64 + "  other-binary\n",
+            "duplicate": good * 2,
+            "bad-hash": "z" * 64 + "  posh-linux-amd64\n",
+            "extra-field": good.strip() + " trailing\n",
+        }[problem]
     elif tool == "fnm":
         asset = release["assets"][0]
         if problem == "missing":
@@ -331,10 +412,12 @@ def test_failed_tool_pair_is_unchanged_while_other_pairs_update(script_env, tool
         elif problem == "duplicate":
             release["assets"].append(asset.copy())
         else:
-            asset["digest"] = {"bad-hash": "sha256:" + "G" * 64,
-                               "wrong-algorithm": "sha512:" + "c" * 64,
-                               "null-digest": None,
-                               "digest-newline": "sha256:" + "c" * 64 + "\n"}[problem]
+            asset["digest"] = {
+                "bad-hash": "sha256:" + "G" * 64,
+                "wrong-algorithm": "sha512:" + "c" * 64,
+                "null-digest": None,
+                "digest-newline": "sha256:" + "c" * 64 + "\n",
+            }[problem]
     elif problem == "bad-commit":
         release["sha"] = "a" * 39
         url = "https://codeload.github.com/ohmyzsh/ohmyzsh/tar.gz/" + "a" * 39
@@ -362,16 +445,16 @@ def test_pair_requires_one_canonical_line_for_each_partner(script_env, partner, 
     dockerfile = project / "Dockerfile"
     original = dockerfile.read_text()
     line = f"ARG {partner}={TOOL_DEFAULTS[partner]}\n"
-    replacement = {"missing": "", "duplicate": line * 2,
-                   "noncanonical": "  " + line}[problem]
+    replacement = {"missing": "", "duplicate": line * 2, "noncanonical": "  " + line}[problem]
     dockerfile.write_text(original.replace(line, replacement))
     result = run_script(project, env)
     assert result.returncode == 0, result.stderr
     assert "Expected exactly one canonical ARG" in result.stderr
     prefix = partner.rsplit("_", 1)[0] + "_"
     # For both the duplicated/missing line and its partner, preserve the exact bytes.
-    before_lines = [s for s in (original.replace(line, replacement)).splitlines(True)
-                    if prefix in s]
+    before_lines = [
+        s for s in (original.replace(line, replacement)).splitlines(True) if prefix in s
+    ]
     after_lines = [s for s in dockerfile.read_text().splitlines(True) if prefix in s]
     assert after_lines == before_lines
     for name, value in TOOL_PINS.items():
@@ -384,8 +467,11 @@ def test_tool_hash_change_at_same_version_updates_the_whole_pair(script_env):
     dockerfile = project / "Dockerfile"
     for name in TOOL_PINS:
         if name.endswith(("VERSION", "COMMIT")):
-            dockerfile.write_text(dockerfile.read_text().replace(
-                f"ARG {name}={TOOL_DEFAULTS[name]}", f"ARG {name}={TOOL_PINS[name]}"))
+            dockerfile.write_text(
+                dockerfile.read_text().replace(
+                    f"ARG {name}={TOOL_DEFAULTS[name]}", f"ARG {name}={TOOL_PINS[name]}"
+                )
+            )
     result = run_script(project, env)
     assert result.returncode == 0, result.stderr
     assert dockerfile_pins(project) == {**PINS, **TOOL_PINS, "UV_VERSION": "0.13.4"}
@@ -397,8 +483,7 @@ def test_each_pair_uses_one_sed_write_with_both_anchored_expressions(script_env)
     sed = bindir / "sed"
     env["sed_calls"] = str(bindir.parent / "sed-calls")
     sed.write_text(
-        '#!/bin/sh\nprintf "%s\\n" "$*" >> "$sed_calls"\n'
-        f'exec {shutil.which("sed")} "$@"\n'
+        f'#!/bin/sh\nprintf "%s\\n" "$*" >> "$sed_calls"\nexec {shutil.which("sed")} "$@"\n'
     )
     sed.chmod(0o755)
     result = run_script(project, env)
@@ -415,22 +500,30 @@ def test_each_pair_uses_one_sed_write_with_both_anchored_expressions(script_env)
 def test_tool_arg_names_match_real_dockerfile():
     script = (ROOT / "scripts/update-agents.sh").read_text()
     dockerfile = (ROOT / "Dockerfile").read_text()
-    names = set(re.findall(
-        r"(?:arg_name=|hash_name=|\^ARG )((?:OH_MY_|FNM_|UV_)[A-Z0-9_]+)", script,
-    ))
+    names = set(
+        re.findall(
+            r"(?:arg_name=|hash_name=|\^ARG )((?:OH_MY_|FNM_|UV_)[A-Z0-9_]+)",
+            script,
+        )
+    )
     assert names == set(TOOL_PINS) | {"UV_VERSION"}
     for name in names:
         assert len(re.findall(rf"^ARG {name}=", dockerfile, re.M)) == 1
 
 
-@pytest.mark.parametrize("url,tool", [
-    ("https://api.github.com/repos/JanDeDobbeleer/oh-my-posh/releases/latest", "oh-my-posh"),
-    ("https://github.com/JanDeDobbeleer/oh-my-posh/releases/download/v31.9.2/checksums.txt",
-     "oh-my-posh"),
-    ("https://api.github.com/repos/Schniz/fnm/releases/latest", "fnm"),
-    ("https://api.github.com/repos/ohmyzsh/ohmyzsh/commits/master", "oh-my-zsh"),
-    ("https://codeload.github.com/ohmyzsh/ohmyzsh/tar.gz/" + "a" * 40, "oh-my-zsh"),
-])
+@pytest.mark.parametrize(
+    "url,tool",
+    [
+        ("https://api.github.com/repos/JanDeDobbeleer/oh-my-posh/releases/latest", "oh-my-posh"),
+        (
+            "https://github.com/JanDeDobbeleer/oh-my-posh/releases/download/v31.9.2/checksums.txt",
+            "oh-my-posh",
+        ),
+        ("https://api.github.com/repos/Schniz/fnm/releases/latest", "fnm"),
+        ("https://api.github.com/repos/ohmyzsh/ohmyzsh/commits/master", "oh-my-zsh"),
+        ("https://codeload.github.com/ohmyzsh/ohmyzsh/tar.gz/" + "a" * 40, "oh-my-zsh"),
+    ],
+)
 def test_curl_error_with_valid_partial_output_keeps_pair(script_env, url, tool):
     project, env, _ = script_env
     env["curl_failure"] = url
@@ -456,11 +549,19 @@ def test_uv_same_version_reports_up_to_date(script_env):
     assert result.stderr == ""
 
 
-@pytest.mark.parametrize("response", [
-    {"tag_name": "v0.13.4"}, {"tag_name": "0.13"}, {"tag_name": "0.13.4\n"},
-    {"tag_name": "0.13.4\x00"}, {"tag_name": 13}, {},
-    "invalid JSON", None,
-])
+@pytest.mark.parametrize(
+    "response",
+    [
+        {"tag_name": "v0.13.4"},
+        {"tag_name": "0.13"},
+        {"tag_name": "0.13.4\n"},
+        {"tag_name": "0.13.4\x00"},
+        {"tag_name": 13},
+        {},
+        "invalid JSON",
+        None,
+    ],
+)
 def test_uv_invalid_release_leaves_arg_unchanged(script_env, response):
     project, env, _ = script_env
     datafile = Path(env["curl_data"])
@@ -504,10 +605,12 @@ def test_uv_failed_curl_with_valid_output_leaves_arg_unchanged(script_env):
 def test_uv_bump_alone_marks_dockerfile_updated(script_env):
     project, env, _ = script_env
     dockerfile = project / "Dockerfile"
-    dockerfile.write_text("".join(
-        f"ARG {name}={value}\n"
-        for name, value in {**PINS, **TOOL_PINS, "UV_VERSION": "0.13.3"}.items()
-    ))
+    dockerfile.write_text(
+        "".join(
+            f"ARG {name}={value}\n"
+            for name, value in {**PINS, **TOOL_PINS, "UV_VERSION": "0.13.3"}.items()
+        )
+    )
     result = run_script(project, env)
     assert result.returncode == 0, result.stderr
     assert "Dockerfile updated!" in result.stdout

@@ -105,9 +105,7 @@ def test_no_color_forces_plain_ascii_markers() -> None:
 
 
 def test_empty_no_color_still_allows_forced_ansi_256_color() -> None:
-    result = run_output_lib(
-        {"NO_COLOR": "", "DJINN_FORCE_UI_COLOR": "1", "COLORTERM": None}
-    )
+    result = run_output_lib({"NO_COLOR": "", "DJINN_FORCE_UI_COLOR": "1", "COLORTERM": None})
 
     assert result.returncode == 0, result.stderr
     assert result.stdout == ""
@@ -129,9 +127,7 @@ def test_non_tty_stderr_defaults_to_plain_ascii_markers() -> None:
 
 
 def test_force_ui_color_test_hook_emits_ansi_256_and_icons_without_colorterm() -> None:
-    result = run_output_lib(
-        {"NO_COLOR": None, "DJINN_FORCE_UI_COLOR": "1", "COLORTERM": None}
-    )
+    result = run_output_lib({"NO_COLOR": None, "DJINN_FORCE_UI_COLOR": "1", "COLORTERM": None})
 
     assert result.returncode == 0, result.stderr
     assert result.stdout == ""

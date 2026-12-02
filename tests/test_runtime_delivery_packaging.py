@@ -107,12 +107,12 @@ def test_package_sudoers_delivery():
 
 
 def test_declared_ownership_helper_is_packaged():
-    dockerfile = (_ROOT / 'Dockerfile').read_text()
+    dockerfile = (_ROOT / "Dockerfile").read_text()
     assert (
-        'COPY --chown=dev:dev scripts/ownership-repair.py /home/dev/ownership-repair.py'
+        "COPY --chown=dev:dev scripts/ownership-repair.py /home/dev/ownership-repair.py"
         in dockerfile
     )
-    assert (_ROOT / 'scripts/ownership-repair.py').is_file()
+    assert (_ROOT / "scripts/ownership-repair.py").is_file()
 
 
 def test_credential_helper_is_packaged_at_the_entrypoint_default() -> None:
@@ -161,6 +161,6 @@ def test_runtime_delivery_packaging_uses_shared_publisher_and_canonical_mount() 
     )
     assert "CLAUDE.md" in KNOWN_CONFIG_ROOT_ENTRIES["claude"]
     assert "/home/dev/workflow-publisher.py" in entrypoint
-    assert "--canonical-root \"$CANONICAL_CONFIG_ROOT\"" in entrypoint
+    assert '--canonical-root "$CANONICAL_CONFIG_ROOT"' in entrypoint
     assert "/home/dev/workflow-publisher.py" in session
     assert '"/home/dev/.djinn-canonical"' in session

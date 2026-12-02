@@ -139,7 +139,6 @@ class WorkflowPreparationResult:
     notices: tuple[str, ...] = ()
 
 
-
 def start_workflow_targets(config: AppConfig) -> tuple[WorkflowDeliveryTarget, ...]:
     root = get_config_root(config)
     return tuple(WorkflowDeliveryTarget(tool, root / tool) for tool in ("claude", "codex"))
@@ -183,7 +182,8 @@ def inspect_workflow_targets(
                     ConfigSyncAudit(build.source, None, problems=build.problems)
                 ).problems[0]
                 problem = replace(
-                    problem, identifier="runtime-not-checked",
+                    problem,
+                    identifier="runtime-not-checked",
                     message=f"not checked ({workflow_label_component(problem.identifier)}: "
                     f"{problem.message})",
                 )
@@ -241,12 +241,18 @@ def inspection_failure(
             inspection.target.destination_root, inspection.result.lock_error
         )
     if inspection.result.write_error is not None:
-        return WorkflowPreparationResult(False, (WorkflowPreparationProblem(
-            "workflow-inspect-failed",
-            f"Failed to inspect workflow destination {inspection.target.destination_root}: "
-            f"{inspection.result.write_error}",
-            "Check that the workflow destination and its contents are readable, then retry.",
-        ),))
+        return WorkflowPreparationResult(
+            False,
+            (
+                WorkflowPreparationProblem(
+                    "workflow-inspect-failed",
+                    f"Failed to inspect workflow destination {inspection.target.destination_root}: "
+                    f"{inspection.result.write_error}",
+                    "Check that the workflow destination and its contents are readable, "
+                    "then retry.",
+                ),
+            ),
+        )
     return _publish_failure(inspection.result, config, inspection.target, inspection.view)
 
 
@@ -306,8 +312,9 @@ def discard_workflow_target_drift(
                 build = _snapshot_build(project_root, config.config_sync.source)
                 if build.problems:
                     return WorkflowDiscardResult(
-                        failure=_audit_failure(ConfigSyncAudit(build.source, None,
-                                                               problems=build.problems)),
+                        failure=_audit_failure(
+                            ConfigSyncAudit(build.source, None, problems=build.problems)
+                        ),
                         backup_directory=backup_directory,
                         failed_phase="backup",
                         skipped=("canonical", *tools),
@@ -316,9 +323,13 @@ def discard_workflow_target_drift(
                     canonical_root, build.source, build.fingerprint
                 )
                 backups["config"] = backup_target_drift(
-                    build.canonical, canonical_root, canonical_root,
-                    canonical_root / CANONICAL_MANIFEST_NAME, lambda: directories.root("config"),
-                    canonical_lease=lease, preflight_manifest=preflight_manifest,
+                    build.canonical,
+                    canonical_root,
+                    canonical_root,
+                    canonical_root / CANONICAL_MANIFEST_NAME,
+                    lambda: directories.root("config"),
+                    canonical_lease=lease,
+                    preflight_manifest=preflight_manifest,
                 )
             for inspection in inspections:
                 if inspection.view is None:
@@ -326,7 +337,9 @@ def discard_workflow_target_drift(
                 target = inspection.target
                 backup_target = target
                 backups[target.tool] = backup_target_drift(
-                    inspection.view, canonical_root, target.destination_root,
+                    inspection.view,
+                    canonical_root,
+                    target.destination_root,
                     target.destination_root / RUNTIME_MANIFEST_NAME,
                     lambda tool=target.tool: directories.root(tool),
                 )
@@ -340,28 +353,43 @@ def discard_workflow_target_drift(
         else:
             target = backup_target
             failure = _failure(
-                exc.drift_class.value, source=config.config_sync.source,
-                labels=tuple(workflow_item_label(
-                    target.tool if target is not None else None, item.path, item.key_path,
-                    root=target.destination_root if target is not None else None,
-                    origin=item.origin,
-                ) for item in exc.items),
+                exc.drift_class.value,
+                source=config.config_sync.source,
+                labels=tuple(
+                    workflow_item_label(
+                        target.tool if target is not None else None,
+                        item.path,
+                        item.key_path,
+                        root=target.destination_root if target is not None else None,
+                        origin=item.origin,
+                    )
+                    for item in exc.items
+                ),
             )
         return WorkflowDiscardResult(
             failure=failure,
             backup_directory=backup_directory or _existing_directory(admission.path),
-            failed_phase="backup", skipped=("canonical", *tools),
+            failed_phase="backup",
+            skipped=("canonical", *tools),
         )
     except (_BuildError, OSError, ValueError) as exc:
-        failure = WorkflowPreparationResult(False, (WorkflowPreparationProblem(
-            "drift-backup-failed", f"Workflow drift backup failed ({exc}).",
-            "Check that workflow items are readable and the backup destination is writable, "
-            "then retry; partial backups have been kept.",
-        ),))
+        failure = WorkflowPreparationResult(
+            False,
+            (
+                WorkflowPreparationProblem(
+                    "drift-backup-failed",
+                    f"Workflow drift backup failed ({exc}).",
+                    "Check that workflow items are readable and the backup destination "
+                    "is writable, "
+                    "then retry; partial backups have been kept.",
+                ),
+            ),
+        )
         return WorkflowDiscardResult(
             failure=failure,
             backup_directory=backup_directory or _existing_directory(admission.path),
-            failed_phase="backup", skipped=("canonical", *tools),
+            failed_phase="backup",
+            skipped=("canonical", *tools),
         )
 
     entries = tuple((label, entry) for label, items in backups.items() for entry in items)
@@ -378,8 +406,11 @@ def discard_workflow_target_drift(
     )
     if not synced.success or not synced.audit.clean:
         return WorkflowDiscardResult(
-            synced, backups=entries, backup_directory=backup_directory,
-            failed_phase="canonical", skipped=tools,
+            synced,
+            backups=entries,
+            backup_directory=backup_directory,
+            failed_phase="canonical",
+            skipped=tools,
         )
     completed = ["canonical"]
     notices: list[str] = []
@@ -391,14 +422,24 @@ def discard_workflow_target_drift(
             )
             continue
         result = _deliver_target(
-            config, project_root, inspection.target, config_path, False, None,
+            config,
+            project_root,
+            inspection.target,
+            config_path,
+            False,
+            None,
             accept_drift=authorization(inspection.target.tool),
         )
         if not result.success:
             return WorkflowDiscardResult(
-                synced, result, entries, backup_directory,
+                synced,
+                result,
+                entries,
+                backup_directory,
                 failed_phase=f"runtime {inspection.target.tool}",
-                completed=tuple(completed), skipped=tools[index + 1:], notices=tuple(notices),
+                completed=tuple(completed),
+                skipped=tools[index + 1 :],
+                notices=tuple(notices),
             )
         completed.append(inspection.target.tool)
     return WorkflowDiscardResult(
@@ -566,8 +607,12 @@ def _deliver_target(
                 return delivery
             if not gated or delivery.items == confirmed:
                 return _publish_delivery(
-                    delivery, canonical_root, target, lease,
-                    config=config, accept_drift=accept_drift
+                    delivery,
+                    canonical_root,
+                    target,
+                    lease,
+                    config=config,
+                    accept_drift=accept_drift,
                 )
     except PublishError as error:
         return _canonical_lock_failure(canonical_root, error)
@@ -904,7 +949,8 @@ def _audit_failure(audit: ConfigSyncAudit) -> WorkflowPreparationResult:
     )
     labels = tuple(
         workflow_item_label(item.tool, item.relative_path, item.key_path)
-        for item in audit.drifts if item.relative_path is not None
+        for item in audit.drifts
+        if item.relative_path is not None
     )
     return _failure(
         drift.value,
@@ -917,7 +963,8 @@ def _audit_failure(audit: ConfigSyncAudit) -> WorkflowPreparationResult:
                 item.key_path,
                 reason=item.reason,
             )
-            for item in audit.drifts if item.relative_path is not None
+            for item in audit.drifts
+            if item.relative_path is not None
         ),
     )
 

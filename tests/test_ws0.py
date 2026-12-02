@@ -153,7 +153,6 @@ class TestComposeEnvBridge:
         assert "down" in argv
         assert "--remove-orphans" in argv
 
-
     @patch("djinn_in_a_box.core.docker.get_project_root", return_value=Path("/project"))
     @patch("djinn_in_a_box.core.docker.subprocess.run")
     def test_rendered_env_precedes_os_environ(
@@ -198,24 +197,18 @@ class TestComposeChokePointInvariant:
                 for sub in ast.walk(node):
                     if isinstance(sub, ast.Constant) and sub.value == "compose":
                         offenders.add(node.name)
-        assert not offenders, (
-            f"`docker compose` command built outside the choke-point: {offenders}"
-        )
+        assert not offenders, f"`docker compose` command built outside the choke-point: {offenders}"
 
 
 class TestGetConfigRootPrecedence:
     """env DJINN_CONFIG_ROOT -> config.config_root -> default ~/.djinn/config."""
 
-    def test_env_wins_over_config(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_env_wins_over_config(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv("DJINN_CONFIG_ROOT", "/from/env")
         config = AppConfig(code_dir=tmp_path, config_root=tmp_path / "from_config")
         assert get_config_root(config) == Path("/from/env")
 
-    def test_config_wins_without_env(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_config_wins_without_env(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv("DJINN_CONFIG_ROOT", raising=False)
         target = tmp_path / "from_config"
         config = AppConfig(code_dir=tmp_path, config_root=target)
@@ -272,7 +265,6 @@ class TestEnsureHostEnv:
         assert "existing" in gitconfig.read_text()  # never clobbered
 
 
-
 class TestDoctor:
     """doctor diagnostics + preflight."""
 
@@ -291,9 +283,7 @@ class TestDoctor:
         assert sock.status is doctor_mod.Status.FAIL
         assert "docker" in sock.remedy.lower()
 
-    def test_run_checks_invalid_config_reports_fail(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_run_checks_invalid_config_reports_fail(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(doctor_mod, "_docker_installed", lambda: True)
         checks = doctor_mod.run_checks(None, config_error="bad value at code_dir")
         cfg = next(c for c in checks if c.name == "Configuration")

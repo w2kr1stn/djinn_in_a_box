@@ -19,22 +19,34 @@ def test_numeric_version_compares_integer_components():
     assert versions.numeric_version("2.1.10") == (2, 1, 10)
 
 
-@pytest.mark.parametrize("value", ["1.2", "v1.2.3", "1.2.3-beta", "1.2.3+meta", "١.2.3",
-                                  "1.2.3\n", " 1.2.3", "1.2.3 "])
+@pytest.mark.parametrize(
+    "value", ["1.2", "v1.2.3", "1.2.3-beta", "1.2.3+meta", "١.2.3", "1.2.3\n", " 1.2.3", "1.2.3 "]
+)
 def test_numeric_version_rejects_non_numeric_values(value):
     with pytest.raises(AgentVersionError, match="numeric x.y.z"):
         versions.numeric_version(value)
 
 
 @pytest.mark.parametrize("name", ["CLAUDE_CODE_VERSION", "DOCKER_VERSION"])
-@pytest.mark.parametrize("declaration", [
-    "", "ARG {name}=1.2.3\nARG {name}=1.2.3", "ARG {name}=beta",
-    "ARG {name}=1.2.3\nARG {name}=", "ARG {name}=1.2.3\nARG {name}",
-    "ARG {name}=1.2.3\n  ARG {name}=1.2.3", "ARG {name}=1.2.3\narg {name}=1.2.3",
-    "ARG {name}=1.2.3\nARG\t{name}=1.2.3", "ARG {name}=1.2.3\nARG A=1 {name}=2",
-    "  ARG {name}=1.2.3", "arg {name}=1.2.3", "ARG\t{name}=1.2.3",
-    "ARG {name}=1.2.3 # comment", "ARG {name}=1.2.3-beta",
-])
+@pytest.mark.parametrize(
+    "declaration",
+    [
+        "",
+        "ARG {name}=1.2.3\nARG {name}=1.2.3",
+        "ARG {name}=beta",
+        "ARG {name}=1.2.3\nARG {name}=",
+        "ARG {name}=1.2.3\nARG {name}",
+        "ARG {name}=1.2.3\n  ARG {name}=1.2.3",
+        "ARG {name}=1.2.3\narg {name}=1.2.3",
+        "ARG {name}=1.2.3\nARG\t{name}=1.2.3",
+        "ARG {name}=1.2.3\nARG A=1 {name}=2",
+        "  ARG {name}=1.2.3",
+        "arg {name}=1.2.3",
+        "ARG\t{name}=1.2.3",
+        "ARG {name}=1.2.3 # comment",
+        "ARG {name}=1.2.3-beta",
+    ],
+)
 def test_version_pin_requires_one_numeric_arg(tmp_path, name, declaration):
     dockerfile = tmp_path / "Dockerfile"
     dockerfile.write_text(declaration.format(name=name) + "\n")
@@ -58,7 +70,9 @@ def test_version_pin_unreadable_names_file_and_arg(tmp_path, monkeypatch, failur
     dockerfile = tmp_path / "Dockerfile"
     if failure == "read":
         monkeypatch.setattr(
-            Path, "read_text", lambda *a, **k: (_ for _ in ()).throw(OSError("denied")),
+            Path,
+            "read_text",
+            lambda *a, **k: (_ for _ in ()).throw(OSError("denied")),
         )
     elif failure == "encoding":
         dockerfile.write_bytes(b"\xff")
@@ -78,10 +92,19 @@ def test_load_versions_missing_empty_and_subset():
     assert versions.load_versions() == {"CODEX_VERSION": "0.161.0"}
 
 
-@pytest.mark.parametrize("data", [b"[", b'DOCKER_VERSION = "1.2.3"', b'UNKNOWN = "1.2.3"',
-                                  b"[CODEX_VERSION]\nx = 1", b"CODEX_VERSION = 123",
-                                  b'CODEX_VERSION = "1.2.3-beta"', b'CODEX_VERSION = "1.2"',
-                                  b"\xff"])
+@pytest.mark.parametrize(
+    "data",
+    [
+        b"[",
+        b'DOCKER_VERSION = "1.2.3"',
+        b'UNKNOWN = "1.2.3"',
+        b"[CODEX_VERSION]\nx = 1",
+        b"CODEX_VERSION = 123",
+        b'CODEX_VERSION = "1.2.3-beta"',
+        b'CODEX_VERSION = "1.2"',
+        b"\xff",
+    ],
+)
 def test_load_versions_rejects_invalid_record(data):
     record = paths.AGENT_VERSIONS_FILE
     record.parent.mkdir(parents=True)
@@ -100,10 +123,17 @@ def test_load_versions_read_error_is_not_missing(monkeypatch):
     assert "Delete the file to fall back to the Dockerfile defaults" in str(exc.value)
 
 
-@pytest.mark.parametrize(("local", "expected"), [
-    (None, "2.1.10"), ("2.1.9", "2.1.10"), ("2.1.10", "2.1.10"),
-    ("02.01.010", "2.1.10"), ("2.1.11", "2.1.11"), ("3.0.0", "3.0.0"),
-])
+@pytest.mark.parametrize(
+    ("local", "expected"),
+    [
+        (None, "2.1.10"),
+        ("2.1.9", "2.1.10"),
+        ("2.1.10", "2.1.10"),
+        ("02.01.010", "2.1.10"),
+        ("2.1.11", "2.1.11"),
+        ("3.0.0", "3.0.0"),
+    ],
+)
 def test_effective_version_is_numeric_max(tmp_path, local, expected):
     (tmp_path / "Dockerfile").write_text("ARG CLAUDE_CODE_VERSION=2.1.10\n")
     record = {} if local is None else {"CLAUDE_CODE_VERSION": local}
@@ -117,9 +147,14 @@ def test_bake_overrides_only_strictly_higher(tmp_path):
     (tmp_path / "Dockerfile").write_text(
         "ARG CLAUDE_CODE_VERSION=2.1.10\nARG CODEX_VERSION=0.160.0\nARG OPENCODE_VERSION=1.18.34\n"
     )
-    assert versions.bake_overrides(tmp_path, {
-        "CLAUDE_CODE_VERSION": "2.1.9", "CODEX_VERSION": "0.160.0", "OPENCODE_VERSION": "1.18.40",
-    }) == {"OPENCODE_VERSION": "1.18.40"}
+    assert versions.bake_overrides(
+        tmp_path,
+        {
+            "CLAUDE_CODE_VERSION": "2.1.9",
+            "CODEX_VERSION": "0.160.0",
+            "OPENCODE_VERSION": "1.18.40",
+        },
+    ) == {"OPENCODE_VERSION": "1.18.40"}
 
 
 def test_save_versions_is_atomic(monkeypatch):
@@ -175,8 +210,9 @@ def test_save_failure_preserves_record_bytes(monkeypatch, failure):
     assert list(record.parent.iterdir()) == [record]
 
 
-@pytest.mark.parametrize("data", [{"UNKNOWN": "1.2.3"}, {"CODEX_VERSION": 123},
-                                  {"CODEX_VERSION": "beta"}])
+@pytest.mark.parametrize(
+    "data", [{"UNKNOWN": "1.2.3"}, {"CODEX_VERSION": 123}, {"CODEX_VERSION": "beta"}]
+)
 def test_save_rejects_invalid_mapping_before_touching_disk(data):
     record = paths.AGENT_VERSIONS_FILE
     with pytest.raises(AgentVersionError) as exc:

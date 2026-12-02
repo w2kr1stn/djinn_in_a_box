@@ -310,8 +310,10 @@ def _config_workflow_check(config: AppConfig | None) -> Check:
     runtime_kinds: list[str] = []
     for inspection in inspections:
         if (
-            inspection.result is not None and not inspection.clean
-            and inspection.result.lock_error is None and inspection.result.write_error is None
+            inspection.result is not None
+            and not inspection.clean
+            and inspection.result.lock_error is None
+            and inspection.result.write_error is None
         ):
             runtime_kinds.append(inspection.result.drift_class.value)
             labels += tuple(
@@ -349,16 +351,19 @@ def _config_workflow_check(config: AppConfig | None) -> Check:
         + "".join(
             f"; {problem.message}"
             for problem in runtime_problems
-            if problem.identifier in {
-                "runtime-not-checked", "workflow-lock-failed", "workflow-inspect-failed",
-            } or any(
+            if problem.identifier
+            in {
+                "runtime-not-checked",
+                "workflow-lock-failed",
+                "workflow-inspect-failed",
+            }
+            or any(
                 inspection.problem is not None and inspection.problem == problem
                 for inspection in inspections
             )
         ),
         " ".join(dict.fromkeys([remedy, *(p.remedy for p in runtime_problems)])),
     )
-
 
 
 def _opencode_runtime_check(config: AppConfig | None, *, daemon: bool) -> Check:
@@ -372,8 +377,12 @@ def _opencode_runtime_check(config: AppConfig | None, *, daemon: bool) -> Check:
     try:
         discovered = subprocess.run(
             [
-                DOCKER_EXECUTABLE, "container", "inspect", container_name,
-                "--format", "{{json .State.Running}}",
+                DOCKER_EXECUTABLE,
+                "container",
+                "inspect",
+                container_name,
+                "--format",
+                "{{json .State.Running}}",
             ],
             stdin=subprocess.DEVNULL,
             capture_output=True,
@@ -432,6 +441,7 @@ def _opencode_runtime_check(config: AppConfig | None, *, daemon: bool) -> Check:
     if kind is DriftClass.SOURCE_CHANGED:
         remedy += " Then recreate the container (`djinn clean`, `djinn start`)."
     return Check(name, Status.WARN, detail, remedy)
+
 
 def _format_size(size: int) -> str:
     if size < 1024:
@@ -892,12 +902,18 @@ def _hostctl_journal_check(*, daemon: bool) -> Check:
                     missing="container",
                 )
                 if (
-                    helper is None or hostctl.generation(helper) != latest
+                    helper is None
+                    or hostctl.generation(helper) != latest
                     or not helper["State"]["Running"]
                 ):
                     pending = None
             except (
-                ValueError, OSError, RuntimeError, KeyError, TypeError, subprocess.SubprocessError,
+                ValueError,
+                OSError,
+                RuntimeError,
+                KeyError,
+                TypeError,
+                subprocess.SubprocessError,
             ):
                 pass
         if pending is not None:
@@ -928,7 +944,8 @@ def hostctl_checks(config: AppConfig | None, *, daemon: bool) -> list[Check]:
     journal_readable = journal_check.status is Status.PASS
     checks.append(
         Check("Hostctl journal", Status.WARN, "unknown: observation/log gaps")
-        if journal_readable else journal_check
+        if journal_readable
+        else journal_check
     )
     if not daemon:
         return checks + [
@@ -1213,28 +1230,40 @@ def agent_docker_checks(*, daemon: bool) -> list[Check]:
 
 
 def declaration_checks(
-    config: AppConfig | None, declarations: DeclarationSet | None = None,
+    config: AppConfig | None,
+    declarations: DeclarationSet | None = None,
 ) -> list[Check]:
     """Inspect declarations even if an unrelated optional mount builder fails."""
     targets, warnings = docker_core.declaration_reservation_context(config)
-    checks = [Check(f"Declaration context: {name}", Status.WARN, message)
-              for name, message in warnings]
+    checks = [
+        Check(f"Declaration context: {name}", Status.WARN, message) for name, message in warnings
+    ]
     resolved = docker_core.resolve_declared_entries(
-        config, docker_core.ContainerOptions(), runtime_targets=targets, caller_env=None,
+        config,
+        docker_core.ContainerOptions(),
+        runtime_targets=targets,
+        caller_env=None,
         declarations=declarations,
     )
     read_only_binds = {
-        f"mounts.{mount.name}" for mount in resolved.mounts
+        f"mounts.{mount.name}"
+        for mount in resolved.mounts
         if mount.kind == "bind" and mount.read_only
     }
-    checks.extend(Check(
-        diagnostic.identity, Status.FAIL if diagnostic.error else Status.PASS,
-        diagnostic.error or (
-            "valid declaration (read-only)" if diagnostic.identity in read_only_binds
-            else "valid declaration"
-        ),
-        "Fix config.toml or the declared host path." if diagnostic.error else "",
-    ) for diagnostic in resolved.diagnostics)
+    checks.extend(
+        Check(
+            diagnostic.identity,
+            Status.FAIL if diagnostic.error else Status.PASS,
+            diagnostic.error
+            or (
+                "valid declaration (read-only)"
+                if diagnostic.identity in read_only_binds
+                else "valid declaration"
+            ),
+            "Fix config.toml or the declared host path." if diagnostic.error else "",
+        )
+        for diagnostic in resolved.diagnostics
+    )
     return checks
 
 
@@ -1264,12 +1293,15 @@ def lifecycle_locks_check() -> Check:
 def run_checks(config: AppConfig | None, config_error: str | None = None) -> list[Check]:
     """Run every diagnostic and return the results (no side effects)."""
     kept, latest, problem = post_mortem.latest()
-    checks = [Check(
-        "Post-mortem records", Status.WARN if problem else Status.PASS,
-        problem if problem else (
-            f"{kept} kept; latest {escape_nonprintable(str(latest))}" if latest else "none"
-        ),
-    )]
+    checks = [
+        Check(
+            "Post-mortem records",
+            Status.WARN if problem else Status.PASS,
+            problem
+            if problem
+            else (f"{kept} kept; latest {escape_nonprintable(str(latest))}" if latest else "none"),
+        )
+    ]
 
     checks.append(lifecycle_locks_check())
 
@@ -1642,9 +1674,12 @@ def doctor(
 
     checks = run_checks(config, config_error)
     if invalid_config is not None and invalid_config.declarations is not None:
-        checks.extend(declaration_checks(
-            invalid_config.reservation_config, invalid_config.declarations,
-        ))
+        checks.extend(
+            declaration_checks(
+                invalid_config.reservation_config,
+                invalid_config.declarations,
+            )
+        )
     table = Table(
         title="Djinn Doctor",
         title_style="table.title",

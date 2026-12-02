@@ -1012,8 +1012,7 @@ def test_one_linear_awk_pass(tmp_path, operation):
     trace = tmp_path / "awk-calls"
     helper.tool(
         "awk",
-        f'#!/bin/sh\nprintf "pass\\n" >> {shlex.quote(str(trace))}\n'
-        'exec /usr/bin/awk "$@"\n',
+        f'#!/bin/sh\nprintf "pass\\n" >> {shlex.quote(str(trace))}\nexec /usr/bin/awk "$@"\n',
     )
     started = children_cpu_seconds()
     result = helper.run([operation, *(["jq"] if operation == "install" else [])])

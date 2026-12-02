@@ -120,7 +120,8 @@ sys.exit(1)
     monkeypatch.setattr(hostctl, "DOCKER_EXECUTABLE", str(binary))
     monkeypatch.setattr(hostctl, "HELPER_NAME", "helper-id")
     helper = {
-        "Id": "helper-id", "State": {"Running": True, "StartedAt": "helper-run"},
+        "Id": "helper-id",
+        "State": {"Running": True, "StartedAt": "helper-run"},
         "Config": {"Labels": {hostctl.GENERATION_LABEL: "generation-a"}},
     }
     hostctl.save_private("opening.json", {"generation": "generation-a", "dev_id": "expected-dev"})
@@ -128,11 +129,19 @@ sys.exit(1)
     monkeypatch.setattr(hostctl, "node_status", lambda *a: {"BackendState": "NeedsLogin"})
     monkeypatch.setattr(hostctl, "reconcile", lambda *a: None)
     monkeypatch.setattr(host_runtime.signal, "signal", lambda *a: None)
-    monkeypatch.setattr(host_runtime.subprocess, "Popen", lambda *a, **kw: SimpleNamespace(
-        poll=lambda: 1, returncode=1,
-    ))
-    actual = {"absent": None, "stopped": ("expected-dev", False, ""),
-              "replaced": ("replacement-dev", True, "")}[observation]
+    monkeypatch.setattr(
+        host_runtime.subprocess,
+        "Popen",
+        lambda *a, **kw: SimpleNamespace(
+            poll=lambda: 1,
+            returncode=1,
+        ),
+    )
+    actual = {
+        "absent": None,
+        "stopped": ("expected-dev", False, ""),
+        "replaced": ("replacement-dev", True, ""),
+    }[observation]
     monkeypatch.setattr(host_runtime, "inspect_dev", lambda *a: actual)
     events = []
     journal = hostctl.journal
@@ -166,7 +175,8 @@ sys.exit(1)
         assert kwargs["hostctl_generation"] == "generation-a"
         assert kwargs["candidates"] == [post_mortem.Candidate("expected-dev", True, "expected-dev")]
         assert kwargs["observed"] == {
-            "state": observation, "expected_id": "expected-dev",
+            "state": observation,
+            "expected_id": "expected-dev",
             "actual_id": None if actual is None else actual[0],
         }
         events.append("record")
@@ -194,8 +204,9 @@ def test_hostctl_observer_launcher_and_main_records_root(tmp_path, monkeypatch):
     monkeypatch.setattr(host_runtime.signal, "signal", lambda *a: None)
     launched = []
     monkeypatch.setattr(post_mortem, "records_root", lambda **kw: root)
-    monkeypatch.setattr(host_runtime.subprocess, "Popen",
-                        lambda argv, **kw: launched.append((argv, kw)))
+    monkeypatch.setattr(
+        host_runtime.subprocess, "Popen", lambda argv, **kw: launched.append((argv, kw))
+    )
     host_runtime.start_hostctl_observer("helper-id", "generation-a", "/isolated/docker")
     argv, kwargs = launched[0]
     assert argv[-5:] == ["--hostctl", "helper-id", "generation-a", "/isolated/docker", str(root)]
@@ -229,7 +240,8 @@ def test_hostctl_other_closures_use_launcher_root(tmp_path, monkeypatch, closure
 
     root = tmp_path / "records-from-parent"
     value = {
-        "Id": "helper-a", "State": {"Running": True, "StartedAt": "helper-run"},
+        "Id": "helper-a",
+        "State": {"Running": True, "StartedAt": "helper-run"},
         "Config": {"Labels": {hostctl.GENERATION_LABEL: "generation-a"}},
     }
     monkeypatch.setattr(hostctl, "HELPER_NAME", "helper-a")
@@ -237,9 +249,14 @@ def test_hostctl_other_closures_use_launcher_root(tmp_path, monkeypatch, closure
     monkeypatch.setattr(hostctl, "inspect_helper", lambda: value)
     monkeypatch.setattr(hostctl, "reconcile", lambda *a: None)
     monkeypatch.setattr(host_runtime.signal, "signal", lambda *a: None)
-    monkeypatch.setattr(host_runtime.subprocess, "Popen", lambda *a, **kw: SimpleNamespace(
-        poll=lambda: 0, returncode=0,
-    ))
+    monkeypatch.setattr(
+        host_runtime.subprocess,
+        "Popen",
+        lambda *a, **kw: SimpleNamespace(
+            poll=lambda: 0,
+            returncode=0,
+        ),
+    )
     hostctl.save_private("opening.json", {"generation": "generation-a", "dev_id": None})
     monkeypatch.setattr(hostctl, "node_status", lambda *a: {"BackendState": "Running"})
     monkeypatch.setattr(hostctl, "prepare_trust", lambda *a: {})
@@ -247,8 +264,13 @@ def test_hostctl_other_closures_use_launcher_root(tmp_path, monkeypatch, closure
     def failed(*args):
         raise RuntimeError("observation unavailable")
 
-    monkeypatch.setattr(hostctl, "admission_assessment", failed if closure == "relay-refused"
-                        else lambda *a: {"dev_id": None, "creator": None, "sealing": "sealed"})
+    monkeypatch.setattr(
+        hostctl,
+        "admission_assessment",
+        failed
+        if closure == "relay-refused"
+        else lambda *a: {"dev_id": None, "creator": None, "sealing": "sealed"},
+    )
     monkeypatch.setattr(hostctl, "commit_assessment", lambda *a: None)
     monkeypatch.setattr(hostctl, "admit_locked", lambda *a, **kw: None)
     monkeypatch.setattr(host_runtime, "inspect_dev", failed)
@@ -269,5 +291,6 @@ def test_hostctl_other_closures_use_launcher_root(tmp_path, monkeypatch, closure
 
     monkeypatch.setattr(hostctl, "command", stop)
     host_runtime.observe_hostctl("helper-a", "generation-a", "/isolated/docker", root)
-    assert markers == [(("/isolated/docker", "helper-a", "helper-run"),
-                        {"blocking": False, "root": root})]
+    assert markers == [
+        (("/isolated/docker", "helper-a", "helper-run"), {"blocking": False, "root": root})
+    ]

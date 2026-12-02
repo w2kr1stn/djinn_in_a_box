@@ -208,14 +208,21 @@ def test_clean_and_readonly_execution_binds_pass(ground, read_only):
     result = sealing.assess(dev([bind(ground.paths["install"])]))
     assert result.state == "sealed" and not result.causes and not result.errors
     assert sealing.assess(None).state == "deferred"
-    config = AppConfig(code_dir=ground.paths["bus"], mounts={
-        "execution": {
-            "source": str(ground.paths["install"]), "target": "/execution",
-            **({"read_only": read_only} if read_only is not None else {}),
+    config = AppConfig(
+        code_dir=ground.paths["bus"],
+        mounts={
+            "execution": {
+                "source": str(ground.paths["install"]),
+                "target": "/execution",
+                **({"read_only": read_only} if read_only is not None else {}),
+            },
         },
-    })
+    )
     declarations = docker.resolve_declared_entries(
-        config, docker.ContainerOptions(), runtime_targets=[], caller_env=None,
+        config,
+        docker.ContainerOptions(),
+        runtime_targets=[],
+        caller_env=None,
     )
     if read_only is True:
         declarations.require_valid()
@@ -307,7 +314,8 @@ def test_inaccessible_execution_input_is_inspection_uncertain(tmp_path, monkeypa
         result = sealing.assess(dev())
         assert result.state == "unknown"
         assert any(
-            "inspection uncertain:" in error and "Permission denied" in error
+            "inspection uncertain:" in error
+            and "Permission denied" in error
             and str(input_path) in error
             for error in result.error_details
         )
@@ -723,7 +731,9 @@ def test_resolved_creator_delivery_includes_all_producers(tmp_path, monkeypatch)
                 "image": "dev:1",
                 "volumes": [
                     {
-                        "type": "bind", "source": "/declared", "target": "/declared",
+                        "type": "bind",
+                        "source": "/declared",
+                        "target": "/declared",
                         "read_only": True,
                     },
                     {"type": "volume", "source": "output", "target": "/output", "read_only": True},
@@ -1787,16 +1797,23 @@ def test_undeterminable_execution_inputs_refuse_only_without_authority(
 
 
 @pytest.mark.parametrize("authority", [False, True])
-@pytest.mark.parametrize("control", [
-    host_runtime.STATE_TMP, host_runtime.READY, host_runtime.ATTACHED,
-    host_runtime.LOADED, host_runtime.OBSERVER_LOG,
-])
+@pytest.mark.parametrize(
+    "control",
+    [
+        host_runtime.STATE_TMP,
+        host_runtime.READY,
+        host_runtime.ATTACHED,
+        host_runtime.LOADED,
+        host_runtime.OBSERVER_LOG,
+    ],
+)
 def test_private_map_errors_deferred_until_authority(ground, monkeypatch, authority, control):
     empty_desktop(monkeypatch)
     root = ground.paths["runtime"]
     (root / control).symlink_to(root / "missing")
     intact = (
-        host_runtime.STATE_FILE if control == host_runtime.OBSERVER_LOG
+        host_runtime.STATE_FILE
+        if control == host_runtime.OBSERVER_LOG
         else host_runtime.OBSERVER_LOG
     )
     source = root / intact
@@ -2449,8 +2466,14 @@ def test_protected_host_roots_cover_private_state_and_run_inputs(ground, monkeyp
         iter(keys), **({} if timeout is None else {"timeout": timeout})
     )
     expected = (
-        ground.paths["runtime"], controller, controller.parent / "serve", records,
-        ground.paths["data"], ground.backing, *keys, *sockets,
+        ground.paths["runtime"],
+        controller,
+        controller.parent / "serve",
+        records,
+        ground.paths["data"],
+        ground.backing,
+        *keys,
+        *sockets,
     )
     assert len(protected) == len(expected)
     assert set(protected.values()) == set(expected)
@@ -2490,9 +2513,7 @@ def test_protected_host_roots_propagate_failures(ground, monkeypatch, site):
 @pytest.mark.parametrize("as_path", [False, True], ids=["string", "path"])
 def test_run_socket_authority_on_another_network(ground, run_peer, field, socket, as_path):
     value = "/var/run/docker.sock" if socket == "standard" else str(ground.socket)
-    run_peer["Mounts"] = [
-        {"Type": "bind", field: Path(value) if as_path else value, "RW": False}
-    ]
+    run_peer["Mounts"] = [{"Type": "bind", field: Path(value) if as_path else value, "RW": False}]
     assert host_runtime.RUN_LABEL == "djinn.run"
     result = sealing.assess(dev())
     assert not result.errors

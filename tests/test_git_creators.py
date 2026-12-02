@@ -46,8 +46,6 @@ def test_every_creator_public_fragment_and_lifetime(git_inputs, monkeypatch, kin
 
     for name in (
         "get_shell_mount_args",
-
-
         "get_sops_age_key_mount_args",
     ):
         monkeypatch.setattr(docker, name, lambda *args: [])
@@ -106,8 +104,6 @@ def test_managed_delivery_and_children_cannot_be_overridden(
 ):
     for name in (
         "get_shell_mount_args",
-
-
         "get_sops_age_key_mount_args",
     ):
         monkeypatch.setattr(docker, name, lambda *args: [])

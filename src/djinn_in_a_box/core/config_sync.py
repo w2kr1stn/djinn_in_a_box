@@ -282,9 +282,7 @@ def sync_config(
             if build.problems:
                 return ConfigSyncResult(False, _invalid_audit(source, build.problems))
             manifest_path = config_root / MANIFEST_NAME
-            preflight_manifest = _release_manifest_records(
-                config_root, source, build.fingerprint
-            )
+            preflight_manifest = _release_manifest_records(config_root, source, build.fingerprint)
             result = publish_workflow_view(
                 build.canonical,
                 config_root,
@@ -310,10 +308,14 @@ def sync_config(
                 else _audit_locked(project_root, source)
             )
             if not result.success and result.drift_items:
-                audit = ConfigSyncAudit(source, audit.manifest_source, tuple(
-                    replace(_drift(item.kind, item.path, item.key_path), reason=item.reason)
-                    for item in result.drift_items
-                ))
+                audit = ConfigSyncAudit(
+                    source,
+                    audit.manifest_source,
+                    tuple(
+                        replace(_drift(item.kind, item.path, item.key_path), reason=item.reason)
+                        for item in result.drift_items
+                    ),
+                )
             return ConfigSyncResult(
                 result.success,
                 audit,
@@ -385,9 +387,7 @@ def _load_canonical_delivery_view_locked(
     if manifest is None:
         raise _BuildError(DriftClass.INVALID_OR_SEMANTIC)
     revision = _digest(manifest + (view.source_fingerprint or "").encode())
-    return CanonicalDeliveryViewResult(
-        True, audit, view, revision, build.source_inputs[tool]
-    )
+    return CanonicalDeliveryViewResult(True, audit, view, revision, build.source_inputs[tool])
 
 
 def _audit_locked(project_root: Path, source: ConfigSyncSource) -> ConfigSyncAudit:
@@ -400,9 +400,7 @@ def _audit_locked(project_root: Path, source: ConfigSyncSource) -> ConfigSyncAud
     try:
         raw = _read_manifest(project_root / "config")
     except (OSError, PublishError):
-        return _audit_for(
-            source, DriftClass.INVALID_OR_SEMANTIC, path=PurePosixPath(MANIFEST_NAME)
-        )
+        return _audit_for(source, DriftClass.INVALID_OR_SEMANTIC, path=PurePosixPath(MANIFEST_NAME))
     if raw is None:
         drifts = _compare_manifest(project_root / "config", build.canonical, ())
         kind = _worst_drift(drifts)
@@ -411,9 +409,7 @@ def _audit_locked(project_root: Path, source: ConfigSyncSource) -> ConfigSyncAud
     try:
         manifest_source, items = _lean_items(raw)
     except ValueError:
-        return _audit_for(
-            source, DriftClass.INVALID_OR_SEMANTIC, path=PurePosixPath(MANIFEST_NAME)
-        )
+        return _audit_for(source, DriftClass.INVALID_OR_SEMANTIC, path=PurePosixPath(MANIFEST_NAME))
     drifts = _compare_manifest(project_root / "config", build.canonical, items)
     if manifest_source != source:
         drifts.insert(0, DriftItem(DriftClass.SOURCE_CHANGED, "Selected source changed.", source))
@@ -449,8 +445,7 @@ def _snapshot_build(project_root: Path, source: ConfigSyncSource) -> _Build:
         for tool in _TOOLS:
             paths = (
                 tuple(
-                    project_root / "config" / tool / path
-                    for path in native_only_input_paths(tool)
+                    project_root / "config" / tool / path for path in native_only_input_paths(tool)
                 )
                 if tool != source
                 else ()
@@ -600,9 +595,7 @@ def _with_native_only(
     return (
         tuple(sorted(rendered_files.values(), key=lambda item: item.relative_path)),
         tuple(
-            sorted(
-                rendered_fragments.values(), key=lambda item: (item.carrier_path, item.key_path)
-            )
+            sorted(rendered_fragments.values(), key=lambda item: (item.carrier_path, item.key_path))
         ),
     )
 
@@ -728,9 +721,7 @@ def _release_manifest_records(
     if raw is None:
         return None
     manifest_source, items = _lean_items(raw)
-    kept = tuple(
-        item for item in items if not _release_canonical_manifest_item(item, source)
-    )
+    kept = tuple(item for item in items if not _release_canonical_manifest_item(item, source))
     if kept == items:
         return None
     if manifest_source != source and _fingerprint(config_root / source) != fingerprint:
@@ -907,8 +898,7 @@ def _write_failure_audit(
         problems=(
             SyncProblem(
                 WRITE_PROBLEM_IDENTIFIER,
-                f"Failed to publish the canonical workflow at {config_root}: "
-                f"{detail}",
+                f"Failed to publish the canonical workflow at {config_root}: {detail}",
                 remedy=WRITE_REMEDY,
             ),
         ),
@@ -916,21 +906,20 @@ def _write_failure_audit(
 
 
 def _audit_for(
-    source: ConfigSyncSource, kind: DriftClass, manifest_source: ConfigSyncSource | None = None,
-    *, path: PurePosixPath | None = None,
+    source: ConfigSyncSource,
+    kind: DriftClass,
+    manifest_source: ConfigSyncSource | None = None,
+    *,
+    path: PurePosixPath | None = None,
 ) -> ConfigSyncAudit:
     return ConfigSyncAudit(
         source,
         manifest_source,
-        () if kind is DriftClass.CLEAN else (
-            DriftItem(kind, _message(kind), relative_path=path),
-        ),
+        () if kind is DriftClass.CLEAN else (DriftItem(kind, _message(kind), relative_path=path),),
     )
 
 
-def _drift(
-    kind: DriftClass, path: PurePosixPath, key: tuple[str, ...] | None = None
-) -> DriftItem:
+def _drift(kind: DriftClass, path: PurePosixPath, key: tuple[str, ...] | None = None) -> DriftItem:
     tool = path.parts[0] if path.parts and path.parts[0] in _TOOLS else None
     relative = PurePosixPath(*path.parts[1:]) if tool is not None and len(path.parts) > 1 else None
     return DriftItem(kind, _message(kind), tool, relative or path, key)

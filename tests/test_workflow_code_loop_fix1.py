@@ -110,16 +110,26 @@ def test_host_actions_only_for_managed_file_drift(case):
 
 def run_publisher(case, target: Path, canonical: Path, *, check: bool = True):
     argv = [
-        sys.executable, str(Path(workflow_publisher.__file__)),
-        "--view", str(case.project / "config/opencode"),
-        "--canonical-root", str(canonical),
-        "--target", str(target), "--manifest", str(target / RUNTIME_MANIFEST_NAME),
-        "--ignore", "opencode.json", "--profile", "opencode",
+        sys.executable,
+        str(Path(workflow_publisher.__file__)),
+        "--view",
+        str(case.project / "config/opencode"),
+        "--canonical-root",
+        str(canonical),
+        "--target",
+        str(target),
+        "--manifest",
+        str(target / RUNTIME_MANIFEST_NAME),
+        "--ignore",
+        "opencode.json",
+        "--profile",
+        "opencode",
     ]
     if check:
         argv.append("--check")
-    return subprocess.run(argv, capture_output=True, text=True, check=False,
-                          stdin=subprocess.DEVNULL, timeout=10)
+    return subprocess.run(
+        argv, capture_output=True, text=True, check=False, stdin=subprocess.DEVNULL, timeout=10
+    )
 
 
 def doctor_row(config, monkeypatch, checked: subprocess.CompletedProcess[str]):
@@ -132,8 +142,11 @@ def doctor_row(config, monkeypatch, checked: subprocess.CompletedProcess[str]):
         return subprocess.CompletedProcess(argv, checked.returncode, "", checked.stderr)
 
     monkeypatch.setattr(doctor.subprocess, "run", run)
-    monkeypatch.setattr(session, "container_workflow_image_compatible",
-                        lambda container_id: WorkflowImageCompatibility.COMPATIBLE)
+    monkeypatch.setattr(
+        session,
+        "container_workflow_image_compatible",
+        lambda container_id: WorkflowImageCompatibility.COMPATIBLE,
+    )
     return doctor._opencode_runtime_check(config, daemon=True)
 
 
@@ -201,7 +214,8 @@ def test_status_and_preflight_report_unreadable_runtime_root(discard_case):  # n
     try:
         status = CliRunner().invoke(app, ["config", "status"])
         prepared = workflow.prepare_config_workflow(
-            case.project, workflow.start_workflow_targets(case.config),
+            case.project,
+            workflow.start_workflow_targets(case.config),
             require_compose_host_env=True,
         )
     finally:
@@ -230,9 +244,7 @@ def test_status_printer_reports_write_error_without_drift_label(case, monkeypatc
         DriftClass.INVALID_OR_SEMANTIC, write_error=PermissionError(13, "denied")
     )
     inspection = workflow.WorkflowTargetInspection(target, result)
-    monkeypatch.setattr(
-        config_command, "inspect_workflow_targets", lambda root, cfg: (inspection,)
-    )
+    monkeypatch.setattr(config_command, "inspect_workflow_targets", lambda root, cfg: (inspection,))
     lines: list[str] = []
     monkeypatch.setattr(
         config_command.console, "print", lambda value, *a, **k: lines.append(str(value))
@@ -248,9 +260,7 @@ def test_status_printer_reports_write_error_without_drift_label(case, monkeypatc
     itemless = workflow.WorkflowTargetInspection(
         target, PublishResult(DriftClass.INVALID_OR_SEMANTIC)
     )
-    monkeypatch.setattr(
-        config_command, "inspect_workflow_targets", lambda root, cfg: (itemless,)
-    )
+    monkeypatch.setattr(config_command, "inspect_workflow_targets", lambda root, cfg: (itemless,))
     assert printer(project) is False
     assert "Drift: invalid-or-semantic" in lines and "()" not in "\n".join(lines)
 
@@ -275,7 +285,8 @@ def test_doctor_running_container_with_malformed_agents_file(case, monkeypatch, 
 def test_session_manager_delegates_to_module_level_image_check(monkeypatch):
     seen = []
     monkeypatch.setattr(
-        session, "container_workflow_image_compatible",
+        session,
+        "container_workflow_image_compatible",
         lambda container_id: seen.append(container_id) or WorkflowImageCompatibility.MISSING,
     )
     manager = session.SessionManager("workflow-check")

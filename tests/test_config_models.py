@@ -164,9 +164,12 @@ class TestServeConfig:
 
     @pytest.mark.parametrize("port", [1024, 49381, 65535])
     def test_accepts_port_in_range(self, tmp_path: Path, port: int) -> None:
-        config = AppConfig.model_validate({
-            "code_dir": tmp_path, "serve": {"opencode_host_port": port},
-        })
+        config = AppConfig.model_validate(
+            {
+                "code_dir": tmp_path,
+                "serve": {"opencode_host_port": port},
+            }
+        )
         assert config.serve.opencode_host_port == port
 
     @pytest.mark.parametrize("port", [1023, 65536, "abc"])
@@ -215,13 +218,19 @@ class TestBuildNetwork:
             for mode in (True, False)
         ],
         *[
-            ("archive", {"source": "/src", "target": "/dst", "read_only": mode},
-             "invalid read_only: value must be a boolean")
+            (
+                "archive",
+                {"source": "/src", "target": "/dst", "read_only": mode},
+                "invalid read_only: value must be a boolean",
+            )
             for mode in ("true", 1)
         ],
         *[
-            ("archive", {"volume": True, "target": "/dst", "backup": "none", "read_only": mode},
-             "invalid read_only: field is not supported for this mount kind")
+            (
+                "archive",
+                {"volume": True, "target": "/dst", "backup": "none", "read_only": mode},
+                "invalid read_only: field is not supported for this mount kind",
+            )
             for mode in (True, False)
         ],
         ("bad name", {"source": "/src", "target": "/dst"}, "name"),

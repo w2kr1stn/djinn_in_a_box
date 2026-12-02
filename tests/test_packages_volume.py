@@ -41,14 +41,10 @@ def _declared_volume_config(tmp_path: Path, target: str, name: str = "worker") -
     )
 
 
-def _runtime_reservations(
-    config: AppConfig, monkeypatch: pytest.MonkeyPatch
-) -> list[Path]:
+def _runtime_reservations(config: AppConfig, monkeypatch: pytest.MonkeyPatch) -> list[Path]:
     monkeypatch.setattr(docker, "get_shell_mount_args", lambda _config: [])
     monkeypatch.setattr(docker, "get_sops_age_key_mount_args", lambda _config: [])
-    monkeypatch.setattr(
-        docker, "_zone_overlay_mount_args_and_targets", lambda _config: ([], ())
-    )
+    monkeypatch.setattr(docker, "_zone_overlay_mount_args_and_targets", lambda _config: ([], ()))
     targets, warnings = docker.declaration_reservation_context(config)
     assert warnings == []
     return targets
@@ -80,9 +76,9 @@ def test_packages_volume_registries() -> None:
     assert expected_mount in compose["x-common-volumes"]
     assert expected_mount in compose["services"]["dev"]["volumes"]
     assert compose["volumes"]["packages"] == {"name": PACKAGE_NAME}
-    assert [
-        category for category, names in VOLUME_CATEGORIES.items() if PACKAGE_NAME in names
-    ] == ["data"]
+    assert [category for category, names in VOLUME_CATEGORIES.items() if PACKAGE_NAME in names] == [
+        "data"
+    ]
     assert docker._COMPOSE_DEV_MOUNT_TARGETS[PACKAGE_TARGET] == "directory"
     assert PACKAGE_TARGET not in docker.MANAGED_VOLUME_REPAIR_TARGETS
     assert PACKAGE_TARGET in docker.MANAGED_TARGET_ROOTS
@@ -145,9 +141,7 @@ def test_declared_package_targets_are_reserved(
     ],
     ids=["equal", "ancestor", "descendant", "sibling"],
 )
-def test_invocation_package_targets_are_reserved(
-    tmp_path: Path, target: Path, fails: bool
-) -> None:
+def test_invocation_package_targets_are_reserved(tmp_path: Path, target: Path, fails: bool) -> None:
     mount = ContainerMount(tmp_path, target)
     if fails:
         with pytest.raises(MountCollisionError):
@@ -170,9 +164,7 @@ def test_invocation_package_targets_are_reserved(
         )
 
 
-def test_packages_clean_lifecycle(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_packages_clean_lifecycle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     config = _package_config(tmp_path)
 
     with (

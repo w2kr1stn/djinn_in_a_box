@@ -35,7 +35,7 @@ def test_doctor_origins_repository_override_and_no_match_exec(git_inputs):
     repo = _create_repo(
         git_inputs.code_dir / "repo",
         "[core]\n repositoryformatversion = 0\n bare = false\n"
-        ' sshCommand = "ssh -i ~/.ssh/repository_private_key"\n'
+        ' sshCommand = "ssh -i ~/.ssh/repository_private_key"\n',
     )
     before = {path: path.read_bytes() for path in home.rglob("*") if path.is_file()}
     rows = git_diagnostics(git_inputs)
@@ -149,13 +149,9 @@ def test_doctor_skips_syncthing_version_archive(git_inputs):
 def test_global_git_reference_is_reported_once_for_multiple_repositories(git_inputs):
     home = Path.home()
     included = home / "global-included.gitconfig"
-    included.write_text(
-        '[gpg "ssh"]\n allowedSignersFile = ~/.ssh/not_allowed_signers\n'
-    )
+    included.write_text('[gpg "ssh"]\n allowedSignersFile = ~/.ssh/not_allowed_signers\n')
     (home / ".gitconfig").write_text(f"[include]\n path = {included}\n")
-    (home / ".ssh" / "config").write_text(
-        "Host legacy\n IdentityFile ~/.ssh/not_allowed_ssh_key\n"
-    )
+    (home / ".ssh" / "config").write_text("Host legacy\n IdentityFile ~/.ssh/not_allowed_ssh_key\n")
     for name in ("one", "two", "three"):
         _create_repo(git_inputs.code_dir / name)
 
@@ -184,11 +180,7 @@ def test_doctor_does_not_scan_declared_mount_sources(git_inputs):
         ' sshCommand = "ssh -i ~/.ssh/mounted_repository_key"\n',
     )
     config = git_inputs.model_copy(
-        update={
-            "mounts": {
-                "archive": BindDeclaration(source=str(source), target="/mnt/archive")
-            }
-        }
+        update={"mounts": {"archive": BindDeclaration(source=str(source), target="/mnt/archive")}}
     )
 
     rows = git_diagnostics(config)

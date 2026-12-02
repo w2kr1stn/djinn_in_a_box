@@ -108,8 +108,7 @@ def test_claude_settings_local_overlay_wins_over_baseline(tmp_path: Path) -> Non
 
     result = run_seed_lib(
         tmp_path,
-        "claude_settings_merge "
-        f"{shlex.quote(str(seed_dir))} {shlex.quote(str(target_settings))}",
+        f"claude_settings_merge {shlex.quote(str(seed_dir))} {shlex.quote(str(target_settings))}",
     )
 
     assert result.returncode == 0, result.stderr
@@ -157,8 +156,7 @@ def test_claude_managed_hooks_win_after_local_overlay(tmp_path: Path) -> None:
 
     result = run_seed_lib(
         tmp_path,
-        "claude_settings_merge "
-        f"{shlex.quote(str(seed_dir))} {shlex.quote(str(target_settings))}",
+        f"claude_settings_merge {shlex.quote(str(seed_dir))} {shlex.quote(str(target_settings))}",
     )
 
     assert result.returncode == 0, result.stderr
@@ -184,8 +182,7 @@ def test_existing_target_settings_are_not_clobbered_without_local_overlay(tmp_pa
 
     result = run_seed_lib(
         tmp_path,
-        "claude_settings_merge "
-        f"{shlex.quote(str(seed_dir))} {shlex.quote(str(target_settings))}",
+        f"claude_settings_merge {shlex.quote(str(seed_dir))} {shlex.quote(str(target_settings))}",
     )
 
     assert result.returncode == 0, result.stderr
@@ -206,8 +203,7 @@ def test_malformed_local_overlay_fails_loud_and_keeps_existing_settings(tmp_path
 
     result = run_seed_lib(
         tmp_path,
-        "claude_settings_merge "
-        f"{shlex.quote(str(seed_dir))} {shlex.quote(str(target_settings))}",
+        f"claude_settings_merge {shlex.quote(str(seed_dir))} {shlex.quote(str(target_settings))}",
     )
 
     assert result.returncode == 0, result.stderr  # startup must continue
@@ -231,8 +227,7 @@ def test_malformed_local_overlay_on_fresh_store_still_initialises_baseline(
 
     result = run_seed_lib(
         tmp_path,
-        "claude_settings_merge "
-        f"{shlex.quote(str(seed_dir))} {shlex.quote(str(target_settings))}",
+        f"claude_settings_merge {shlex.quote(str(seed_dir))} {shlex.quote(str(target_settings))}",
     )
 
     assert result.returncode == 0, result.stderr
@@ -254,8 +249,7 @@ def test_malformed_baseline_is_named_and_never_installed(tmp_path: Path) -> None
 
     result = run_seed_lib(
         tmp_path,
-        "claude_settings_merge "
-        f"{shlex.quote(str(seed_dir))} {shlex.quote(str(target_settings))}",
+        f"claude_settings_merge {shlex.quote(str(seed_dir))} {shlex.quote(str(target_settings))}",
     )
 
     assert result.returncode == 0, result.stderr
@@ -588,7 +582,7 @@ def test_final_warning_does_not_consult_checkpoint_throttle(tmp_path: Path) -> N
 
 @pytest.mark.parametrize("mode", ("checkpoint", "final"))
 @pytest.mark.parametrize("kind", ("raw", "claude"))
-@pytest.mark.parametrize("content", (b'{"valid":true}', b'{"partial":', b'[]', b'null'))
+@pytest.mark.parametrize("content", (b'{"valid":true}', b'{"partial":', b"[]", b"null"))
 def test_unchanged_runtime_skips_validation_and_filtering(
     tmp_path: Path, mode: str, kind: str, content: bytes
 ) -> None:
@@ -662,7 +656,7 @@ def test_unreadable_reference_warns_preserves_and_retries(
 
 
 @pytest.mark.parametrize("mode", ("checkpoint", "final"))
-@pytest.mark.parametrize("content", (b'null', b'[]', b'false', b'{"hooks":[]}'))
+@pytest.mark.parametrize("content", (b"null", b"[]", b"false", b'{"hooks":[]}'))
 def test_changed_claude_input_must_be_object_accepted_by_filter(
     tmp_path: Path, mode: str, content: bytes
 ) -> None:
@@ -775,12 +769,11 @@ def test_acknowledgement_directory_warns_and_retries(
     assert target.read_bytes() == b'{"host":true}\n'
 
 
-
 def test_capture_failure_returns_failure_without_os_chatter(tmp_path: Path) -> None:
     result = run_seed_lib(
         tmp_path,
         f'if _capture_session_runtime "{tmp_path / "missing"}" "{tmp_path / "capture"}"; '
-        'then echo unexpected; else echo continued; fi',
+        "then echo unexpected; else echo continued; fi",
     )
     assert result.returncode == 0
     assert result.stdout == "continued\n"
@@ -788,7 +781,7 @@ def test_capture_failure_returns_failure_without_os_chatter(tmp_path: Path) -> N
 
 
 def test_opencode_protection_defaults_to_empty_under_nounset(tmp_path: Path) -> None:
-    result = run_seed_lib(tmp_path, '_opencode_is_protected x')
+    result = run_seed_lib(tmp_path, "_opencode_is_protected x")
     assert result.returncode == 1
     assert result.stdout == result.stderr == ""
 
@@ -796,9 +789,9 @@ def test_opencode_protection_defaults_to_empty_under_nounset(tmp_path: Path) -> 
 def test_opencode_declarations_preserve_existing_protection(tmp_path: Path) -> None:
     result = run_seed_lib(
         tmp_path,
-        'opencode_protected_paths=(cli.json); '
-        f'source {shlex.quote(str(SCRIPT))}; '
-        'typeset -a opencode_protected_paths; _opencode_is_protected cli.json',
+        "opencode_protected_paths=(cli.json); "
+        f"source {shlex.quote(str(SCRIPT))}; "
+        "typeset -a opencode_protected_paths; _opencode_is_protected cli.json",
     )
     assert result.returncode == 0, result.stderr
     assert result.stdout == result.stderr == ""
@@ -813,12 +806,12 @@ def test_opencode_installer_itself_honors_protected_set(tmp_path: Path) -> None:
     payload.write_bytes(b"{}")
     marker = tmp_path / "installed"
     fake = tmp_path / "publisher.py"
-    fake.write_text(f'from pathlib import Path\nPath({str(marker)!r}).touch()\n')
+    fake.write_text(f"from pathlib import Path\nPath({str(marker)!r}).touch()\n")
     result = run_seed_lib(
         tmp_path,
-        f'WORKFLOW_PUBLISHER={shlex.quote(str(fake))}; '
-        'typeset -a opencode_protected_paths=(cli.json); '
-        f'_install_opencode_capture {shlex.quote(str(payload))} {shlex.quote(str(target))} final',
+        f"WORKFLOW_PUBLISHER={shlex.quote(str(fake))}; "
+        "typeset -a opencode_protected_paths=(cli.json); "
+        f"_install_opencode_capture {shlex.quote(str(payload))} {shlex.quote(str(target))} final",
     )
     assert result.returncode == 0, result.stderr
     assert not marker.exists()
@@ -837,10 +830,10 @@ def _personal_sync_fixture(tmp_path: Path, relative: str) -> tuple[Path, Path, P
         path.write_bytes(b'{"previous":true}')
     publisher = ROOT / "src/djinn_in_a_box/core/workflow_publisher.py"
     command = (
-        f'WORKFLOW_PUBLISHER={shlex.quote(str(publisher))}; '
-        f'OPENCODE_RUNTIME_ROOT={shlex.quote(str(tmp_path / "runtime"))}; '
-        f'djinn_state_dir={shlex.quote(str(tmp_path / "state"))}; '
-        'typeset -a opencode_protected_paths; '
+        f"WORKFLOW_PUBLISHER={shlex.quote(str(publisher))}; "
+        f"OPENCODE_RUNTIME_ROOT={shlex.quote(str(tmp_path / 'runtime'))}; "
+        f"djinn_state_dir={shlex.quote(str(tmp_path / 'state'))}; "
+        "typeset -a opencode_protected_paths; "
     )
     return runtime, target, ack, command
 
@@ -857,7 +850,7 @@ def test_opencode_theme_install_refusal_keeps_reason_at_final(tmp_path: Path, mo
     sentinel.write_bytes(previous)
     target.parent.symlink_to(outside, target_is_directory=True)
     runtime.write_bytes(b'{"changed":true}')
-    result = run_seed_lib(tmp_path, command + f'_sync_opencode_personal {mode}')
+    result = run_seed_lib(tmp_path, command + f"_sync_opencode_personal {mode}")
     assert result.returncode == 0, result.stderr
     assert result.stdout == ""
     reason = "refused themes/night.json: symlink or non-regular entry\n"
@@ -870,8 +863,15 @@ def test_opencode_theme_install_refusal_keeps_reason_at_final(tmp_path: Path, mo
 @pytest.mark.parametrize("relative", OPENCODE_PERSONAL_NAMES)
 @pytest.mark.parametrize(
     "document",
-    (b'{"value":01}', b'{"value":NaN}', b'{"value":Infinity}', b'{"value":-Infinity}',
-     b'{"value":"\xff"}', b'{} {}', b'// comment\n{}'),
+    (
+        b'{"value":01}',
+        b'{"value":NaN}',
+        b'{"value":Infinity}',
+        b'{"value":-Infinity}',
+        b'{"value":"\xff"}',
+        b"{} {}",
+        b"// comment\n{}",
+    ),
     ids=("leading-zero", "nan", "infinity", "negative-infinity", "non-utf8", "two-docs", "jsonc"),
 )
 def test_opencode_strict_json_preserves_carrier_and_ack_then_retries(
@@ -882,8 +882,9 @@ def test_opencode_strict_json_preserves_carrier_and_ack_then_retries(
     runtime.write_bytes(document)
     for mode in ("checkpoint", "final"):
         calls = (
-            '_sync_opencode_personal checkpoint; _sync_opencode_personal checkpoint'
-            if mode == "checkpoint" else '_sync_opencode_personal final'
+            "_sync_opencode_personal checkpoint; _sync_opencode_personal checkpoint"
+            if mode == "checkpoint"
+            else "_sync_opencode_personal final"
         )
         result = run_seed_lib(tmp_path, command + calls)
         assert result.returncode == 0, result.stderr
@@ -896,7 +897,7 @@ def test_opencode_strict_json_preserves_carrier_and_ack_then_retries(
         assert [entry.name for entry in (tmp_path / "state").iterdir()] == ["opencode.ack"]
     repaired = b'{"repaired":{"nested":[null,false,1]}}'
     runtime.write_bytes(repaired)
-    result = run_seed_lib(tmp_path, command + '_sync_opencode_personal checkpoint')
+    result = run_seed_lib(tmp_path, command + "_sync_opencode_personal checkpoint")
     assert result.returncode == 0, result.stderr
     assert result.stdout == result.stderr == ""
     assert target.read_bytes() == ack.read_bytes() == repaired
@@ -904,12 +905,12 @@ def test_opencode_strict_json_preserves_carrier_and_ack_then_retries(
 
 @pytest.mark.parametrize("relative", OPENCODE_PERSONAL_NAMES)
 @pytest.mark.parametrize(
-    "document", (b'null', b'false', b'[]', b'{"nested":{"values":[1,true,null]}}')
+    "document", (b"null", b"false", b"[]", b'{"nested":{"values":[1,true,null]}}')
 )
 def test_opencode_strict_json_accepts_all_document_types(tmp_path, relative, document):
     runtime, target, ack, command = _personal_sync_fixture(tmp_path, relative)
     runtime.write_bytes(document)
-    result = run_seed_lib(tmp_path, command + '_sync_opencode_personal checkpoint')
+    result = run_seed_lib(tmp_path, command + "_sync_opencode_personal checkpoint")
     assert result.returncode == 0, result.stderr
     assert result.stdout == result.stderr == ""
     assert target.read_bytes() == ack.read_bytes() == document

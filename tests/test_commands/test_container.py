@@ -178,13 +178,20 @@ def test_clean_volumes_discovery_permission_failure_is_reported(
 @pytest.mark.parametrize("command", ["status", "listing"])
 @pytest.mark.parametrize("configured", [True, False], ids=["configured", "missing-config"])
 def test_status_declared_volume_categories(
-    command: str, configured: bool, declared_app_config: AppConfig,
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    command: str,
+    configured: bool,
+    declared_app_config: AppConfig,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.delenv("DJINN_CONFIG_ROOT", raising=False)
     expected = {
-        "cache": ["djinn-agent-docker", "djinn-uv-cache", "djinn-tools-cache",
-                  "djinn-vscode-server"],
+        "cache": [
+            "djinn-agent-docker",
+            "djinn-uv-cache",
+            "djinn-tools-cache",
+            "djinn-vscode-server",
+        ],
         "data": ["djinn-opencode-data", "djinn-vscode-workspaces", "djinn-packages"],
         "none": ["djinn-desktop-dbus", "djinn-desktop-audio"],
         "protected (only clean all)": ["djinn-hostctl-state"],
@@ -195,14 +202,23 @@ def test_status_declared_volume_categories(
         expected["none"].append("djinn-worker")
     with (
         patch.object(container, "load_config", return_value=declared_app_config) as load,
-        patch.object(container.subprocess, "run", return_value=subprocess.CompletedProcess(
-            [], 0, stdout="",
-        )),
-        patch("djinn_in_a_box.core.docker.volume_exists",
-              side_effect=lambda name: name != "djinn-scratch"),
+        patch.object(
+            container.subprocess,
+            "run",
+            return_value=subprocess.CompletedProcess(
+                [],
+                0,
+                stdout="",
+            ),
+        ),
+        patch(
+            "djinn_in_a_box.core.docker.volume_exists",
+            side_effect=lambda name: name != "djinn-scratch",
+        ),
         patch.object(container, "volume_exists", return_value=True),
-        patch.object(container, "_print_resource_table",
-                     wraps=container._print_resource_table) as table,
+        patch.object(
+            container, "_print_resource_table", wraps=container._print_resource_table
+        ) as table,
         patch.object(container, "get_existing_sync_paths_by_category", return_value=[]),
         patch.object(container, "is_container_running", return_value=False),
         patch("djinn_in_a_box.core.docker.resolve_declared_entries") as resolve,
@@ -226,13 +242,19 @@ def test_status_declared_volume_categories(
     ["cache", "data", "credentials", "repo-dotfiles", "all", "default", "name"],
 )
 def test_declared_cleanup_sets(
-    operation: str, declared_app_config: AppConfig, tmp_path: Path,
+    operation: str,
+    declared_app_config: AppConfig,
+    tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.delenv("DJINN_CONFIG_ROOT", raising=False)
     config = declared_app_config
-    builtins_cache = {"djinn-agent-docker", "djinn-uv-cache", "djinn-tools-cache",
-                      "djinn-vscode-server"}
+    builtins_cache = {
+        "djinn-agent-docker",
+        "djinn-uv-cache",
+        "djinn-tools-cache",
+        "djinn-vscode-server",
+    }
     builtins_data = {"djinn-opencode-data", "djinn-vscode-workspaces", "djinn-packages"}
     expected_volumes = {
         "cache": {"djinn-uv-cache", "djinn-tools-cache", "djinn-scratch", "djinn-agent-docker"},
@@ -247,18 +269,25 @@ def test_declared_cleanup_sets(
         "all": sync_names,
     }.get(operation, set())
     args = {
-        "all": ["clean", "all", "--force"], "default": ["clean"],
+        "all": ["clean", "all", "--force"],
+        "default": ["clean"],
         "name": ["clean", "volumes", "djinn-worker"],
     }.get(operation, ["clean", "volumes", f"--{operation}", "--force"])
     with (
         patch.object(container, "load_config", return_value=config) as load,
         patch.object(container, "compose_down", return_value=RunResult(0)) as down,
-        patch("djinn_in_a_box.core.docker.volume_exists", side_effect=lambda name: name not in {
-            "djinn-vscode-server", "djinn-vscode-workspaces",
-        }),
+        patch(
+            "djinn_in_a_box.core.docker.volume_exists",
+            side_effect=lambda name: name
+            not in {
+                "djinn-vscode-server",
+                "djinn-vscode-workspaces",
+            },
+        ),
         patch.object(container, "volume_exists", return_value=True),
-        patch.object(container, "delete_volumes",
-                     side_effect=lambda names: dict.fromkeys(names, True)) as delete,
+        patch.object(
+            container, "delete_volumes", side_effect=lambda names: dict.fromkeys(names, True)
+        ) as delete,
         patch.object(container, "delete_volume", return_value=True) as delete_one,
         patch.object(container, "clear_sync_path", wraps=container.clear_sync_path) as clear,
         patch.object(container, "network_exists", return_value=False),
@@ -293,12 +322,15 @@ def test_declared_cleanup_sets(
 
 @pytest.mark.parametrize("operation", ["cache", "all"])
 def test_declared_cleanup_refuses_builtin_volume_collision(
-    operation: str, declared_app_config: AppConfig,
+    operation: str,
+    declared_app_config: AppConfig,
 ) -> None:
-    config = AppConfig.model_validate({
-        **declared_app_config.model_dump(),
-        "mounts": {"uv-cache": {"volume": True, "target": "/home/dev/extra", "backup": "data"}},
-    })
+    config = AppConfig.model_validate(
+        {
+            **declared_app_config.model_dump(),
+            "mounts": {"uv-cache": {"volume": True, "target": "/home/dev/extra", "backup": "data"}},
+        }
+    )
     original = {category: list(names) for category, names in VOLUME_CATEGORIES.items()}
     with (
         patch.object(container, "load_config", return_value=config),
@@ -308,9 +340,17 @@ def test_declared_cleanup_refuses_builtin_volume_collision(
         patch.object(container, "network_exists", return_value=False),
         patch("djinn_in_a_box.core.docker.volume_exists") as exists,
     ):
-        result = runner.invoke(app, ["clean", "all", "--force"] if operation == "all" else [
-            "clean", "volumes", "--cache", "--force",
-        ])
+        result = runner.invoke(
+            app,
+            ["clean", "all", "--force"]
+            if operation == "all"
+            else [
+                "clean",
+                "volumes",
+                "--cache",
+                "--force",
+            ],
+        )
     assert result.exit_code == 1, result.output
     assert "uv-cache" in result.output and "built-in volume" in result.output
     down.assert_not_called()
@@ -457,12 +497,15 @@ class TestBuildCommand:
             else:
                 with pytest.raises(typer.Exit) as exc_info:
                     container.build(no_cache=no_cache)
-                assert exc_info.value.exit_code == {
-                    "compose": 2,
-                    "supervisor": 3,
-                    "install": 1,
-                    "pull": 17,
-                }[failing]
+                assert (
+                    exc_info.value.exit_code
+                    == {
+                        "compose": 2,
+                        "supervisor": 3,
+                        "install": 1,
+                        "pull": 17,
+                    }[failing]
+                )
 
         expected = [f"compose:{no_cache}", f"supervisor:{no_cache}", "install"]
         if failing in ("none", "pull", "present"):
@@ -497,17 +540,26 @@ class TestBuildCommand:
         assert (project_root / "packages.txt").read_text() == "ripgrep\n"
         assert (project_root / "tools" / "tools.txt").read_text() == "codex\n"
 
-
     @pytest.mark.parametrize("failure", ["toml", "unknown", "value", "read"])
     def test_build_invalid_record_stops_before_preflight(
-        self, tmp_path, mock_app_config, monkeypatch, failure,
+        self,
+        tmp_path,
+        mock_app_config,
+        monkeypatch,
+        failure,
     ):
         from djinn_in_a_box.core import paths
 
         record = paths.AGENT_VERSIONS_FILE
         record.parent.mkdir(parents=True)
-        record.write_text({"toml": "[", "unknown": 'DOCKER_VERSION = "29.0.0"',
-                           "value": 'CODEX_VERSION = "beta"', "read": ""}[failure])
+        record.write_text(
+            {
+                "toml": "[",
+                "unknown": 'DOCKER_VERSION = "29.0.0"',
+                "value": 'CODEX_VERSION = "beta"',
+                "read": "",
+            }[failure]
+        )
         if failure == "read":
             original = Path.open
 
@@ -520,8 +572,12 @@ class TestBuildCommand:
         monkeypatch.setattr(container, "load_config", lambda: mock_app_config)
         monkeypatch.setattr(container, "get_project_root", lambda: tmp_path)
         stopped = {}
-        for name in ("preflight", "_sync_build_files", "compose_build",
-                     "_pull_agent_docker_image_if_missing"):
+        for name in (
+            "preflight",
+            "_sync_build_files",
+            "compose_build",
+            "_pull_agent_docker_image_if_missing",
+        ):
             stopped[name] = MagicMock(side_effect=AssertionError(f"unexpected {name}"))
             monkeypatch.setattr(container, name, stopped[name])
         for name in ("build_supervisor", "install_supervisor"):
@@ -535,7 +591,11 @@ class TestBuildCommand:
 
     @pytest.mark.parametrize("recorded", [False, True])
     def test_build_passes_resolved_agent_args(
-        self, tmp_path, mock_app_config, monkeypatch, recorded,
+        self,
+        tmp_path,
+        mock_app_config,
+        monkeypatch,
+        recorded,
     ):
         from djinn_in_a_box.core import agent_versions
 
@@ -543,17 +603,21 @@ class TestBuildCommand:
             "ARG CLAUDE_CODE_VERSION=2.1.288\nARG CODEX_VERSION=0.160.0\n"
         )
         if recorded:
-            agent_versions.save_versions({
-                "CLAUDE_CODE_VERSION": "2.1.300", "CODEX_VERSION": "0.1.0",
-            })
+            agent_versions.save_versions(
+                {
+                    "CLAUDE_CODE_VERSION": "2.1.300",
+                    "CODEX_VERSION": "0.1.0",
+                }
+            )
         monkeypatch.setattr(container, "load_config", lambda: mock_app_config)
         monkeypatch.setattr(container, "get_project_root", lambda: tmp_path)
         monkeypatch.setattr(container, "preflight", MagicMock())
         monkeypatch.setattr(container, "_sync_build_files", MagicMock())
         compose = MagicMock(return_value=RunResult(returncode=0))
         monkeypatch.setattr(container, "compose_build", compose)
-        monkeypatch.setattr(container.hostctl, "build_supervisor",
-                            MagicMock(return_value=RunResult(returncode=0)))
+        monkeypatch.setattr(
+            container.hostctl, "build_supervisor", MagicMock(return_value=RunResult(returncode=0))
+        )
         monkeypatch.setattr(container.hostctl, "install_supervisor", MagicMock())
         monkeypatch.setattr(container, "_pull_agent_docker_image_if_missing", MagicMock())
         load = MagicMock(wraps=container.load_versions)
@@ -562,7 +626,8 @@ class TestBuildCommand:
         assert result.exit_code == 0, result.output
         load.assert_called_once_with()
         compose.assert_called_once_with(
-            mock_app_config, no_cache=True,
+            mock_app_config,
+            no_cache=True,
             agent_args={"CLAUDE_CODE_VERSION": "2.1.300"} if recorded else {},
         )
 
@@ -639,14 +704,22 @@ class TestStartCommand:
     @pytest.mark.parametrize("detach", [False, True])
     @pytest.mark.parametrize("second", [False, True])
     def test_start_reports_nested_declarations_before_creation(
-        self, start_mocks, tmp_path, monkeypatch, detach, second,
+        self,
+        start_mocks,
+        tmp_path,
+        monkeypatch,
+        detach,
+        second,
     ):
         outer = "/review" if second else "/home/dev/workspace"
-        config = AppConfig(code_dir=tmp_path, mounts={
-            "bind": {"source": str(tmp_path), "target": f"/{outer}/old/../bind/"},
-            "volume": {"volume": True, "target": f"{outer}/data", "backup": "none"},
-            "control": {"source": str(tmp_path), "target": "/srv/data"},
-        })
+        config = AppConfig(
+            code_dir=tmp_path,
+            mounts={
+                "bind": {"source": str(tmp_path), "target": f"/{outer}/old/../bind/"},
+                "volume": {"volume": True, "target": f"{outer}/data", "backup": "none"},
+                "control": {"source": str(tmp_path), "target": "/srv/data"},
+            },
+        )
         start_mocks["load"].return_value = config
         monkeypatch.chdir(tmp_path)
 
@@ -663,7 +736,8 @@ class TestStartCommand:
         start_mocks["detached" if detach else "run"].side_effect = launch
         mount_args = (
             ["--mount", f"{tmp_path}:/first", "--mount", f"{tmp_path}:/review"]
-            if second else ["--here"]
+            if second
+            else ["--here"]
         )
         result = runner.invoke(app, ["start"] + mount_args + (["--detach"] if detach else []))
         assert result.exit_code == 0, result.output
@@ -672,13 +746,21 @@ class TestStartCommand:
     @pytest.mark.parametrize("detach", [False, True])
     @pytest.mark.parametrize("here", [False, True])
     def test_invalid_declared_target_keeps_named_start_diagnostic(
-        self, start_mocks, tmp_path, monkeypatch, detach, here,
+        self,
+        start_mocks,
+        tmp_path,
+        monkeypatch,
+        detach,
+        here,
     ):
         from djinn_in_a_box.core import docker
 
-        config = AppConfig(code_dir=tmp_path, mounts={
-            "bad": {"volume": True, "target": "/proc/x", "backup": "none"},
-        })
+        config = AppConfig(
+            code_dir=tmp_path,
+            mounts={
+                "bad": {"volume": True, "target": "/proc/x", "backup": "none"},
+            },
+        )
         start_mocks["load"].return_value = config
         start_mocks["detached"].side_effect = docker.compose_up_detached
         start_mocks["run"].side_effect = docker.compose_run
@@ -689,7 +771,8 @@ class TestStartCommand:
         monkeypatch.setattr(docker.subprocess, "run", creation)
         monkeypatch.chdir(tmp_path)
         result = runner.invoke(
-            app, ["start"] + (["--detach"] if detach else []) + (["--here"] if here else []),
+            app,
+            ["start"] + (["--detach"] if detach else []) + (["--here"] if here else []),
         )
         assert result.exit_code == 1, result.output
         assert result.exception is None or isinstance(result.exception, SystemExit)
@@ -773,9 +856,13 @@ class TestStartCommand:
     ) -> None:
         start_mocks["workflow"].return_value = WorkflowPreparationResult(
             False,
-            (WorkflowPreparationProblem(
-                "blocked", "Workflow blocked in a.toml[error].", "Resolve drift in a.toml[error]."
-            ),),
+            (
+                WorkflowPreparationProblem(
+                    "blocked",
+                    "Workflow blocked in a.toml[error].",
+                    "Resolve drift in a.toml[error].",
+                ),
+            ),
             ("Synchronized source changes into the canonical workflow: 2 changed, 1 removed.",),
         )
 
@@ -844,9 +931,7 @@ class TestStartCommand:
         assert options.mounts[0].target == Path("/home/dev/workspace")
         assert kwargs["shell_mount_args"] == shell_args
 
-    def test_start_detached_stays_silent_when_up_failed(
-        self, start_mocks: dict[str, Any]
-    ) -> None:
+    def test_start_detached_stays_silent_when_up_failed(self, start_mocks: dict[str, Any]) -> None:
         start_mocks["detached"].return_value = RunResult(returncode=1, stderr="boom\n")
 
         with pytest.raises(typer.Exit) as exc_info:
@@ -855,9 +940,7 @@ class TestStartCommand:
         assert exc_info.value.exit_code == 1
         assert "started in the background" not in start_mocks["err_output"].getvalue()
 
-    def test_start_detached_keeps_the_docker_proxy_alive(
-        self, start_mocks: dict[str, Any]
-    ) -> None:
+    def test_start_detached_keeps_the_docker_proxy_alive(self, start_mocks: dict[str, Any]) -> None:
         """A detached container outlives this process, so its proxy must survive too."""
         with pytest.raises(typer.Exit):
             container.start(docker=True, detach=True)
@@ -877,36 +960,55 @@ class TestStartCommand:
                 "Error response from daemon: driver failed programming external connectivity "
                 "on endpoint djinn (abc123): failed to bind host port for "
                 "127.0.0.1:49380:172.18.0.2:4096/tcp: address already in use",
-                1, True, True,
+                1,
+                True,
+                True,
             ),
             (
                 49381,
                 "Error response from daemon: driver failed programming external connectivity "
                 "on endpoint djinn (abc123): failed to bind host port for "
                 "127.0.0.1:49381:172.18.0.2:4096/tcp: address already in use",
-                1, True, True,
+                1,
+                True,
+                True,
             ),
             (
                 49380,
                 "Error response from daemon: driver failed programming external connectivity "
                 "on endpoint djinn (abc123): failed to bind host port for "
                 "127.0.0.1:49380:172.18.0.2:4096/tcp: permission denied",
-                1, True, False,
+                1,
+                True,
+                False,
             ),
         ],
         ids=[
-            "default", "configured", "other-port", "other-ip", "other-error",
-            "success", "foreground",
-            "host-process-default", "host-process-configured", "host-process-permission",
+            "default",
+            "configured",
+            "other-port",
+            "other-ip",
+            "other-error",
+            "success",
+            "foreground",
+            "host-process-default",
+            "host-process-configured",
+            "host-process-permission",
         ],
     )
     def test_start_port_collision_hint(
-        self, start_mocks: dict[str, Any], port: int, stderr: str,
-        returncode: int, detach: bool, hint: bool,
+        self,
+        start_mocks: dict[str, Any],
+        port: int,
+        stderr: str,
+        returncode: int,
+        detach: bool,
+        hint: bool,
     ) -> None:
         start_mocks["config"].serve.opencode_host_port = port
         start_mocks["detached" if detach else "run"].return_value = RunResult(
-            returncode=returncode, stderr=stderr,
+            returncode=returncode,
+            stderr=stderr,
         )
 
         with (
@@ -926,7 +1028,6 @@ class TestStartCommand:
         assert ("choose another with:" in output) is hint
         if hint:
             mock_info.assert_any_call(expected)
-
 
     def test_start_detached_refuses_when_a_container_already_runs(
         self, start_mocks: dict[str, Any]
@@ -957,9 +1058,7 @@ class TestStartCommand:
         assert "not running after start" in start_mocks["err_output"].getvalue()
         assert "docker logs djinn" in capsys.readouterr().err
 
-    def test_start_keeps_bracketed_docker_tokens(
-        self, start_mocks: dict[str, Any]
-    ) -> None:
+    def test_start_keeps_bracketed_docker_tokens(self, start_mocks: dict[str, Any]) -> None:
         """Rich markup would eat the bracketed BuildKit tags that locate a failure."""
         start_mocks["detached"].return_value = RunResult(
             returncode=1, stderr="#8 [dev 3/25] RUN apt-get update\n#1 [internal] load metadata\n"
@@ -1001,9 +1100,7 @@ class TestStartCommand:
         with pytest.raises(typer.Exit):
             container.start(here=True)
         options = start_mocks["run"].call_args[0][1]
-        assert options.mounts == (
-            ContainerMount(tmp_path, Path("/home/dev/workspace")),
-        )
+        assert options.mounts == (ContainerMount(tmp_path, Path("/home/dev/workspace")),)
 
     def test_start_keeps_here_mount_first_with_additional_mount(
         self, start_mocks: dict[str, Any], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -1067,9 +1164,7 @@ class TestStartCommand:
         ):
             container.start(mount=[str(first), f"{second}:/opt/second:ro"])
 
-        mount_lines = [
-            call.args for call in status_line.call_args_list if call.args[0] == "Mount"
-        ]
+        mount_lines = [call.args for call in status_line.call_args_list if call.args[0] == "Mount"]
         assert mount_lines == [
             ("Mount", f"{first} -> /home/dev/mount/first (rw)"),
             ("Mount", f"{second} -> /opt/second (ro)"),
@@ -1749,9 +1844,7 @@ class TestCleanAllCommand:
         mock_clear.assert_not_called()
 
 
-UPDATE_OUTPUT = (
-    "CLAUDE_CODE_VERSION=2.1.300\nCODEX_VERSION=0.161.0\nOPENCODE_VERSION=1.18.40\n"
-)
+UPDATE_OUTPUT = "CLAUDE_CODE_VERSION=2.1.300\nCODEX_VERSION=0.161.0\nOPENCODE_VERSION=1.18.40\n"
 UPDATE_NPM_ERROR = (
     "npm error code EAI_AGAIN\nnpm error syscall getaddrinfo\n"
     "npm error request to https://registry.npmjs.org/@openai%2fcodex failed, "
@@ -1801,14 +1894,19 @@ class TestUpdateCommand:
         result = runner.invoke(app, ["update"])
         assert result.exit_code == 0, result.output
         spawn.assert_called_once_with(
-            [str(update_project / "scripts/update-agents.sh"), "--print"], cwd=update_project,
-            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            text=True, start_new_session=True,
+            [str(update_project / "scripts/update-agents.sh"), "--print"],
+            cwd=update_project,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            start_new_session=True,
         )
         assert proc.waits == [120]
         config.assert_not_called()
         assert agent_versions.load_versions() == {
-            "CLAUDE_CODE_VERSION": "2.1.300", "CODEX_VERSION": "0.161.0",
+            "CLAUDE_CODE_VERSION": "2.1.300",
+            "CODEX_VERSION": "0.161.0",
             "OPENCODE_VERSION": "1.18.40",
         }
         assert "CLAUDE_CODE_VERSION: 2.1.288 -> 2.1.300" in result.output
@@ -1833,10 +1931,23 @@ class TestUpdateCommand:
         load.assert_not_called()
 
     @pytest.mark.parametrize("existing", [False, True])
-    @pytest.mark.parametrize("failure", [
-        "npm", "bad-version", "timeout", "malformed", "blank", "incomplete", "duplicate",
-        "extra", "unknown", "spawn", "encoding", "wait-error",
-    ])
+    @pytest.mark.parametrize(
+        "failure",
+        [
+            "npm",
+            "bad-version",
+            "timeout",
+            "malformed",
+            "blank",
+            "incomplete",
+            "duplicate",
+            "extra",
+            "unknown",
+            "spawn",
+            "encoding",
+            "wait-error",
+        ],
+    )
     def test_update_failure_preserves_record(self, update_project, monkeypatch, existing, failure):
         from djinn_in_a_box.core import paths
 
@@ -1859,12 +1970,17 @@ class TestUpdateCommand:
             "encoding": UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid byte"),
             "wait-error": OSError("pipe read failed"),
         }.get(failure)
-        proc = UpdateProcess(subprocess.CompletedProcess(
-            [], 1 if failure == "npm" else 0,
-            "CLAUDE_CODE_VERSION=2.1.300\n" if failure == "npm"
-            else outputs.get(failure, UPDATE_OUTPUT),
-            UPDATE_NPM_ERROR if failure == "npm" else "",
-        ), waiting_error)
+        proc = UpdateProcess(
+            subprocess.CompletedProcess(
+                [],
+                1 if failure == "npm" else 0,
+                "CLAUDE_CODE_VERSION=2.1.300\n"
+                if failure == "npm"
+                else outputs.get(failure, UPDATE_OUTPUT),
+                UPDATE_NPM_ERROR if failure == "npm" else "",
+            ),
+            waiting_error,
+        )
         spawn = MagicMock(return_value=proc)
         if failure == "spawn":
             spawn.side_effect = OSError("script is not executable")
@@ -1932,7 +2048,9 @@ class TestUpdateCommand:
         proc = UpdateProcess(subprocess.CompletedProcess([], 0, UPDATE_OUTPUT, ""))
         monkeypatch.setattr(container.subprocess, "Popen", MagicMock(return_value=proc))
         monkeypatch.setattr(
-            agent_versions.os, "replace", MagicMock(side_effect=OSError("disk full")),
+            agent_versions.os,
+            "replace",
+            MagicMock(side_effect=OSError("disk full")),
         )
         result = runner.invoke(app, ["update"])
         assert result.exit_code == 1
@@ -1968,7 +2086,11 @@ class TestUpdateCommand:
     @pytest.mark.parametrize("interrupted", [False, True])
     @pytest.mark.parametrize("vanished", [False, True])
     def test_update_interrupt_and_vanished_group_still_clean_up(
-        self, update_project, monkeypatch, interrupted, vanished,
+        self,
+        update_project,
+        monkeypatch,
+        interrupted,
+        vanished,
     ):
         import signal
 
@@ -2237,13 +2359,15 @@ def status_serve_host(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     from djinn_in_a_box.core import serve as serve_core
 
     monkeypatch.setattr(container, "load_config", lambda: AppConfig(code_dir=tmp_path))
-    monkeypatch.setattr(container.subprocess, "run", lambda *a, **k:
-                        subprocess.CompletedProcess([], 0, stdout=""))
+    monkeypatch.setattr(
+        container.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess([], 0, stdout="")
+    )
     monkeypatch.setattr(container, "is_container_running", lambda _: False)
     monkeypatch.setattr(container, "get_existing_volumes_by_category", lambda *a, **k: [])
     monkeypatch.setattr(container, "get_existing_sync_paths_by_category", lambda *a, **k: [])
-    captured = MagicMock(return_value=RunResult(
-        1, stderr="Error response from daemon: No such container: djinn"))
+    captured = MagicMock(
+        return_value=RunResult(1, stderr="Error response from daemon: No such container: djinn")
+    )
     monkeypatch.setattr(serve_core, "_run_captured", captured)
     return serve_core, captured
 
@@ -2284,31 +2408,43 @@ def test_status_serve_block_unparsable(status_serve_host, stdout) -> None:
 
 def test_status_serve_block_failure(status_serve_host, monkeypatch) -> None:
     serve_core, _ = status_serve_host
-    monkeypatch.setattr(serve_core, "collect_snapshot", MagicMock(
-        side_effect=serve_core.ServeError("invalid helper reply")))
+    monkeypatch.setattr(
+        serve_core,
+        "collect_snapshot",
+        MagicMock(side_effect=serve_core.ServeError("invalid helper reply")),
+    )
     result = runner.invoke(app, ["status"])
     assert result.exit_code == 0
     assert result.output.count("Unknown (Docker error)") == 1
 
 
-@pytest.mark.parametrize("state,text", [
-    ("not-detached", "Not available (container not started with --detach)"),
-    ("busy", "busy (start/stop in progress)"),
-    ("degraded", "Degraded: not registered"),
-    ("exited", "Exited: [/x]\\x1b[31m"),
-    ("stopped", "Not running"),
-    ("running", "Running - http://127.0.0.1:49380"),
-    ("unpublished", "port not published (recreate once)"),
-])
+@pytest.mark.parametrize(
+    "state,text",
+    [
+        ("not-detached", "Not available (container not started with --detach)"),
+        ("busy", "busy (start/stop in progress)"),
+        ("degraded", "Degraded: not registered"),
+        ("exited", "Exited: [/x]\\x1b[31m"),
+        ("stopped", "Not running"),
+        ("running", "Running - http://127.0.0.1:49380"),
+        ("unpublished", "port not published (recreate once)"),
+    ],
+)
 def test_status_serve_block_states(status_serve_host, monkeypatch, state, text) -> None:
     serve_core, _ = status_serve_host
     info = serve_core.ContainerInfo(
-        serve_core.ContainerState.RUNNING, "a" * 64,
-        () if state == "not-detached" else ("DJINN_DETACHED=true",))
+        serve_core.ContainerState.RUNNING,
+        "a" * 64,
+        () if state == "not-detached" else ("DJINN_DETACHED=true",),
+    )
     servers = {
-        name: {"state": state if state in serve_core.STATES else "running",
-               "reason": "not registered", "last_line": "[/x]\x1b[31m",
-               "foreign_listener": False} for name in serve_core.NAMES
+        name: {
+            "state": state if state in serve_core.STATES else "running",
+            "reason": "not registered",
+            "last_line": "[/x]\x1b[31m",
+            "foreign_listener": False,
+        }
+        for name in serve_core.NAMES
     }
     snapshot = serve_core.Snapshot(info, 49380, state != "unpublished", state == "busy", servers)
     monkeypatch.setattr(serve_core, "collect_snapshot", lambda *a, **k: snapshot)
@@ -2320,8 +2456,9 @@ def test_status_serve_block_states(status_serve_host, monkeypatch, state, text) 
 
 def test_status_serve_funnel_foreground_warning(status_serve_host, monkeypatch) -> None:
     serve_core, _ = status_serve_host
-    info = serve_core.ContainerInfo(serve_core.ContainerState.RUNNING, "a" * 64,
-                                   ("DJINN_DETACHED=true",))
+    info = serve_core.ContainerInfo(
+        serve_core.ContainerState.RUNNING, "a" * 64, ("DJINN_DETACHED=true",)
+    )
     servers = {name: {"state": "running", "foreign_listener": False} for name in serve_core.NAMES}
     snapshot = serve_core.Snapshot(info, 49380, True, False, servers, funnel=True)
     monkeypatch.setattr(serve_core, "collect_snapshot", lambda *a, **k: snapshot)
@@ -2332,19 +2469,30 @@ def test_status_serve_funnel_foreground_warning(status_serve_host, monkeypatch) 
 
 @pytest.mark.parametrize("site", ["last-line", "degraded-reason"])
 @pytest.mark.parametrize(
-    "payload", ["[/x]", "[link=https://example.com]literal[/link]", "\x1b[31mred"],
+    "payload",
+    ["[/x]", "[link=https://example.com]literal[/link]", "\x1b[31mred"],
 )
 def test_status_serve_untrusted_text_is_printed_literally(
-    status_serve_host, monkeypatch, site, payload,
+    status_serve_host,
+    monkeypatch,
+    site,
+    payload,
 ) -> None:
     from djinn_in_a_box.core.console import escape_nonprintable
 
     serve_core, _ = status_serve_host
-    info = serve_core.ContainerInfo(serve_core.ContainerState.RUNNING, "a" * 64,
-                                   ("DJINN_DETACHED=true",))
-    servers = {name: {"state": "exited" if site == "last-line" else "degraded",
-                      "reason": payload, "last_line": payload, "foreign_listener": False}
-               for name in serve_core.NAMES}
+    info = serve_core.ContainerInfo(
+        serve_core.ContainerState.RUNNING, "a" * 64, ("DJINN_DETACHED=true",)
+    )
+    servers = {
+        name: {
+            "state": "exited" if site == "last-line" else "degraded",
+            "reason": payload,
+            "last_line": payload,
+            "foreign_listener": False,
+        }
+        for name in serve_core.NAMES
+    }
     snapshot = serve_core.Snapshot(info, 49380, True, False, servers)
     monkeypatch.setattr(serve_core, "collect_snapshot", lambda *a, **k: snapshot)
     result = runner.invoke(app, ["status"])

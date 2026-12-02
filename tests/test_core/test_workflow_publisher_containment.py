@@ -160,9 +160,7 @@ def test_issue_probe_refuses_a_linked_agents_directory(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("component", ("skills", "skills/demo", "skills/demo/refs"))
-def test_new_file_below_a_linked_component_is_a_collision(
-    tmp_path: Path, component: str
-) -> None:
+def test_new_file_below_a_linked_component_is_a_collision(tmp_path: Path, component: str) -> None:
     canonical, target, outside = _roots(tmp_path)
     _link_into_outside(target, component, outside)
     before_outside = _snapshot(outside)

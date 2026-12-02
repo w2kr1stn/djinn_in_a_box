@@ -129,7 +129,8 @@ def _show_run_status(
         status_line("Firewall", f"Allowlist ({len(egress.rules)} destinations)", soft_wrap=True)
         for entry, rules in egress.entries:
             status_line(
-                "Egress", f"{entry} -> {', '.join(rule.describe() for rule in rules)}",
+                "Egress",
+                f"{entry} -> {', '.join(rule.describe() for rule in rules)}",
                 soft_wrap=True,
             )
     elif firewall:
@@ -194,7 +195,8 @@ def run(
     docker: Annotated[
         bool,
         typer.Option(
-            "--docker", "-d",
+            "--docker",
+            "-d",
             help="Refused for runs; the rootless agent Docker daemon belongs to the dev",
         ),
     ] = False,
@@ -210,8 +212,10 @@ def run(
         list[str] | None,
         typer.Option(
             "--allow",
-            help=escape("Allow outbound HOST[/PREFIX][:PORT]; repeatable, "
-                        "replaces the default firewall list"),
+            help=escape(
+                "Allow outbound HOST[/PREFIX][:PORT]; repeatable, "
+                "replaces the default firewall list"
+            ),
         ),
     ] = None,
     here: Annotated[
@@ -318,9 +322,7 @@ def run(
         raise typer.Exit(1)
 
     try:
-        resolved_mounts = resolve_container_mounts(
-            tuple(mount or ()), here=here or not mount
-        )
+        resolved_mounts = resolve_container_mounts(tuple(mount or ()), here=here or not mount)
     except (MountSpecificationError, FileNotFoundError, NotADirectoryError) as e:
         message = escape_nonprintable(str(e)) if egress is not None else str(e)
         error(escape(message), soft_wrap=egress is not None)
@@ -350,9 +352,13 @@ def run(
                 egress=egress,
                 timeout=timeout,
                 skipped_mounts=nested_declarations(
-                    ((name, declaration.target) for name, declaration in inspect_declarations(
-                        checked_config.mounts, checked_config.environment,
-                    ).mounts.items()),
+                    (
+                        (name, declaration.target)
+                        for name, declaration in inspect_declarations(
+                            checked_config.mounts,
+                            checked_config.environment,
+                        ).mounts.items()
+                    ),
                     mounts,
                 ),
             ),

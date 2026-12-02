@@ -38,6 +38,7 @@ class RepositoryScan:
     unreadable_root: bool
     limit_reached: bool = False
 
+
 OBSERVER_REMEDY = (
     "See observer.log on the host; recreate dev from the host: djinn clean, then djinn start."
 )
@@ -58,6 +59,7 @@ def repository_roots(config: AppConfig) -> RepositoryScan:
     unreadable_root = False
     limit_reached = False
     for root in dict.fromkeys(roots):
+
         def record_error(error: OSError, scan_root: Path = root) -> None:
             nonlocal directories_not_scanned, unreadable_root
             if isinstance(error, FileNotFoundError):
@@ -403,8 +405,6 @@ def git_diagnostics(config: AppConfig) -> list[GitDiagnostic]:
     )
     if scan.limit_reached:
         detail += "; discovery limit reached (1000 directories/100 repositories)"
-    rows.append(
-        GitDiagnostic("Git discovery", "warn" if scan.unreadable_root else "pass", detail)
-    )
+    rows.append(GitDiagnostic("Git discovery", "warn" if scan.unreadable_root else "pass", detail))
     rows.extend(ssh_references(Path.home() / ".ssh" / "config", names))
     return rows

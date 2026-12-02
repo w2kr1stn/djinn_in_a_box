@@ -19,8 +19,7 @@ class ConfigDirectoryLockBusyError(ConfigDirectoryLockError):
 
 def _lock_error(config_dir: Path, error: OSError) -> ConfigDirectoryLockError:
     return ConfigDirectoryLockError(
-        "Configuration directory lock failed at "
-        f"{config_dir}: {error.strerror or 'OS error'}"
+        f"Configuration directory lock failed at {config_dir}: {error.strerror or 'OS error'}"
     )
 
 

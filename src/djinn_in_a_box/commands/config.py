@@ -303,7 +303,7 @@ def init_config(
     console.print(
         "  [muted]Sign in to each CLI inside that shell — the tools print a URL and "
         "accept a code pasted back from the browser. Codex needs "
-        "`codex login --device-auth`; see \"First Authentication\" in the README.[/muted]"
+        '`codex login --device-auth`; see "First Authentication" in the README.[/muted]'
     )
 
 
@@ -689,14 +689,21 @@ def config_show(
         _print_config_table("Serve", [("opencode_host_port", config.serve.opencode_host_port)])
         _print_config_table("Assistant", [("agent", config.assistant.agent)])
 
-        _print_config_table("Git", [
-            ("signing_identity", config.git.signing_identity or "unset"),
-            ("allowed_signers_file", config.git.allowed_signers_file or "unset"),
-        ])
+        _print_config_table(
+            "Git",
+            [
+                ("signing_identity", config.git.signing_identity or "unset"),
+                ("allowed_signers_file", config.git.allowed_signers_file or "unset"),
+            ],
+        )
         for alias, identity in config.git.identities.items():
-            console.print(Text(f"  {alias}: {identity.hostname} user={identity.user} "
-                               f"key_file={identity.key_file} "
-                               f"public_key_file={identity.public_key_file}"))
+            console.print(
+                Text(
+                    f"  {alias}: {identity.hostname} user={identity.user} "
+                    f"key_file={identity.key_file} "
+                    f"public_key_file={identity.public_key_file}"
+                )
+            )
         _print_config_table("Hostctl", [("default_duration", config.hostctl.default_duration)])
         for alias, host in config.hostctl.hosts.items():
             console.print(Text(f"  {alias}: {host.address} user={host.user}"))
@@ -780,10 +787,17 @@ def _print_workflow_audit(audit: ConfigSyncAudit) -> None:
                 CANONICAL_REMEDY
                 if drift is None
                 else workflow_remedy(
-                    drift, audit.configured_source,
-                    items=tuple(DriftEntry(item.kind, item.relative_path or PurePosixPath("."),
-                                          item.key_path, reason=item.reason)
-                                for item in audit.drifts),
+                    drift,
+                    audit.configured_source,
+                    items=tuple(
+                        DriftEntry(
+                            item.kind,
+                            item.relative_path or PurePosixPath("."),
+                            item.key_path,
+                            reason=item.reason,
+                        )
+                        for item in audit.drifts
+                    ),
                 )
             )
         console.print(Text(f"Remedy: {remedy}"))
@@ -826,9 +840,13 @@ def config_sync(
             for label, entry in discarded.backups:
                 location = workflow_item_label(
                     None if label == "config" else label,
-                    entry.entry.path, entry.entry.key_path,
-                    root=(None if label == "config"
-                          else resolve_zone_roots(config).config_root / label),
+                    entry.entry.path,
+                    entry.entry.key_path,
+                    root=(
+                        None
+                        if label == "config"
+                        else resolve_zone_roots(config).config_root / label
+                    ),
                 )
                 action = "was missing" if entry.backup_path is None else "backed up"
                 console.print(Text(escape_nonprintable(f"{location}: {action}")))

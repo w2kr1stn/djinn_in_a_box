@@ -128,9 +128,7 @@ def install(env: dict[str, str]) -> subprocess.CompletedProcess[str]:
     return result
 
 
-def run_wrapper(
-    env: dict[str, str], name: str, *args: str
-) -> subprocess.CompletedProcess[str]:
+def run_wrapper(env: dict[str, str], name: str, *args: str) -> subprocess.CompletedProcess[str]:
     return run_command([str(Path(env["TOOLS_BIN"]) / name), *args], env)
 
 
@@ -230,8 +228,7 @@ def test_wrappers_are_staged_in_destination(installer_env: dict[str, str]) -> No
     staged_templates = templates.read_text(encoding="utf-8").splitlines()
     assert len(staged_templates) == 2
     assert all(
-        Path(template).parent == Path(installer_env["TOOLS_BIN"])
-        for template in staged_templates
+        Path(template).parent == Path(installer_env["TOOLS_BIN"]) for template in staged_templates
     )
     assert not list(Path(installer_env["TOOLS_BIN"]).glob(".*.??????"))
 

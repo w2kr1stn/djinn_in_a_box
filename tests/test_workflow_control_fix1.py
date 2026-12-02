@@ -83,10 +83,15 @@ def test_operational_message_builders_escape_paths_and_causes(discard_case, buil
     cause = OSError(errno.EIO, "bad\x1b[2J\x07\nFORGED-LINE")
     target = workflow.WorkflowDeliveryTarget("codex", root)
     if builder == "inspect":
-        result = workflow.inspection_failure(workflow.WorkflowTargetInspection(
-            target, publisher.PublishResult(publisher.DriftClass.INVALID_OR_SEMANTIC,
-                                            write_error=cause)
-        ), case.config)
+        result = workflow.inspection_failure(
+            workflow.WorkflowTargetInspection(
+                target,
+                publisher.PublishResult(
+                    publisher.DriftClass.INVALID_OR_SEMANTIC, write_error=cause
+                ),
+            ),
+            case.config,
+        )
         problem = result.problems[0]
     elif builder == "canonical":
         error = publisher.PublishError(publisher.DriftClass.INVALID_OR_SEMANTIC, lock_error=cause)
@@ -97,8 +102,9 @@ def test_operational_message_builders_escape_paths_and_causes(discard_case, buil
         problem = workflow._prepare_target(target)
         assert problem is not None
     else:
-        factory = (workflow._publish_lock_failure if builder == "lock"
-                   else workflow._publish_write_failure)
+        factory = (
+            workflow._publish_lock_failure if builder == "lock" else workflow._publish_write_failure
+        )
         problem = factory(root, cause).problems[0]
     assert escape_nonprintable(str(root)) in problem.message
     assert "[bold]" in problem.message
@@ -146,7 +152,8 @@ def test_discard_backup_lock_names_actual_root(discard_case, monkeypatch, failed
 
     def fault(fd, op):
         if (
-            runtime_backup and operation != "open"
+            runtime_backup
+            and operation != "open"
             and os.path.samestat(os.fstat(fd), root.stat())
             and (op == publisher.fcntl.LOCK_UN) == (operation == "release")
         ):
@@ -176,11 +183,13 @@ def test_discard_backup_lock_names_actual_root(discard_case, monkeypatch, failed
         assert f"Canonical workflow lock failed at {canonical}" in result.output
         assert "canonical workflow root is a readable, lockable directory" in result.output
     assert "Backups were kept in" in result.output
-    assert (discard_tests.backup_stamp(case) / "config/opencode/AGENTS.md").read_bytes() \
-        == b"canonical edit\n"
+    assert (
+        discard_tests.backup_stamp(case) / "config/opencode/AGENTS.md"
+    ).read_bytes() == b"canonical edit\n"
     if failed_root == "runtime" and operation == "release":
-        assert (discard_tests.backup_stamp(case) / "codex/AGENTS.md").read_bytes() \
-            == b"runtime edit\n"
+        assert (
+            discard_tests.backup_stamp(case) / "codex/AGENTS.md"
+        ).read_bytes() == b"runtime edit\n"
     assert discard_tests.roots(case) == before
 
 
@@ -205,8 +214,9 @@ def test_real_publisher_class_and_origin_reach_both_consumers(discard_case, monk
     assert f"workflow publisher: {expected}\n" in checked.stderr
     parsed = session.parse_publisher_drift_items(checked.stderr)
     assert parsed is not None and parsed.items
-    assert parsed.items[0].origin == ("canonical-manifest" if failure == "canonical-manifest"
-                                      else "seed")
+    assert parsed.items[0].origin == (
+        "canonical-manifest" if failure == "canonical-manifest" else "seed"
+    )
     refreshed = session._publisher_refresh_error(checked.stderr)
     row = doctor_row(case.config, monkeypatch, checked)
     assert row.status is doctor.Status.WARN
@@ -224,13 +234,26 @@ def test_real_publisher_class_and_origin_reach_both_consumers(discard_case, monk
 
 
 @pytest.mark.parametrize("origin", ["seed", "canonical-manifest"])
-@pytest.mark.parametrize("kind", [publisher.DriftClass.COLLISION, publisher.DriftClass.TARGET_DRIFT,
-                                  publisher.DriftClass.INVALID_OR_SEMANTIC])
+@pytest.mark.parametrize(
+    "kind",
+    [
+        publisher.DriftClass.COLLISION,
+        publisher.DriftClass.TARGET_DRIFT,
+        publisher.DriftClass.INVALID_OR_SEMANTIC,
+    ],
+)
 def test_non_target_remedy_precedes_target_and_semantic_advice(origin, kind):
-    item = publisher.DriftEntry(kind, PurePosixPath("config.toml"), ("hook",),
-                                origin=origin, reason="changed-during-publish")
-    assert sync.workflow_remedy(kind, "claude", scope="opencode", items=(item,)) \
+    item = publisher.DriftEntry(
+        kind,
+        PurePosixPath("config.toml"),
+        ("hook",),
+        origin=origin,
+        reason="changed-during-publish",
+    )
+    assert (
+        sync.workflow_remedy(kind, "claude", scope="opencode", items=(item,))
         == sync.WORKFLOW_REMEDIES["entrypoint-generic"]
+    )
 
 
 @pytest.mark.parametrize("leaf", ["AGENTS.md", publisher.RUNTIME_MANIFEST_NAME])
@@ -262,8 +285,10 @@ def test_target_read_failure_is_operational_everywhere(
 
     def fail_open(name, flags, *args, **kwargs):
         parent = kwargs.get("dir_fd")
-        if name == leaf and parent is not None and (
-            Path(os.readlink(f"/proc/self/fd/{parent}")) in {case.runtime, opencode}
+        if (
+            name == leaf
+            and parent is not None
+            and (Path(os.readlink(f"/proc/self/fd/{parent}")) in {case.runtime, opencode})
         ):
             raise OSError(errno.EIO, "Input/output error")
         return original_open(name, flags, *args, **kwargs)
@@ -275,8 +300,13 @@ def test_target_read_failure_is_operational_everywhere(
         monkeypatch.setattr(publisher, "_read_pinned", fail_read)
     else:
         monkeypatch.setattr(publisher.os, "open", fail_open)
-    cause = ("Permission denied" if failure == "permissions" else "read unavailable"
-             if failure == "bare-oserror" else "Input/output error")
+    cause = (
+        "Permission denied"
+        if failure == "permissions"
+        else "read unavailable"
+        if failure == "bare-oserror"
+        else "Input/output error"
+    )
     try:
         status = CliRunner().invoke(app, ["config", "status"])
         row = workflow_row(case, monkeypatch)
@@ -288,23 +318,38 @@ def test_target_read_failure_is_operational_everywhere(
         assert cause in str(published.write_error) and leaf in str(published.write_error)
         write_problem = workflow._publish_write_failure(case.runtime, published.write_error)
         assert "readable" in write_problem.problems[0].remedy
+
         # A failing target read must never enter the backup writer or authorize an overwrite.
         def no_backup():
             pytest.fail("backup writer reached after target read failure")
 
         with pytest.raises(OSError, match=cause) as error:
             publisher.backup_target_drift(
-                loaded.view, canonical, case.runtime,
-                case.runtime / publisher.RUNTIME_MANIFEST_NAME, no_backup,
+                loaded.view,
+                canonical,
+                case.runtime,
+                case.runtime / publisher.RUNTIME_MANIFEST_NAME,
+                no_backup,
             )
         assert leaf in str(error.value)
         if failure == "permissions":
             checked = run_publisher(case, opencode, canonical)
         else:
-            argv = ["--view", str(canonical / "opencode"), "--canonical-root", str(canonical),
-                    "--target", str(opencode), "--manifest",
-                    str(opencode / publisher.RUNTIME_MANIFEST_NAME), "--profile", "opencode",
-                    "--ignore", "opencode.json", "--check"]
+            argv = [
+                "--view",
+                str(canonical / "opencode"),
+                "--canonical-root",
+                str(canonical),
+                "--target",
+                str(opencode),
+                "--manifest",
+                str(opencode / publisher.RUNTIME_MANIFEST_NAME),
+                "--profile",
+                "opencode",
+                "--ignore",
+                "opencode.json",
+                "--check",
+            ]
             capsys.readouterr()
             code = publisher.main(argv)
             checked = subprocess.CompletedProcess(argv, code, "", capsys.readouterr().err)
@@ -317,9 +362,11 @@ def test_target_read_failure_is_operational_everywhere(
         assert "invalid-or-semantic" not in text and "natively" not in text
     assert "readable" in status.output and "readable" in row.remedy and "readable" in refused
     assert checked.returncode == 13, checked.stderr
-    diagnostic = next(line.removeprefix(publisher.PUBLISHER_WRITE_ERROR_PREFIX)
-                      for line in checked.stderr.splitlines()
-                      if line.startswith(publisher.PUBLISHER_WRITE_ERROR_PREFIX))
+    diagnostic = next(
+        line.removeprefix(publisher.PUBLISHER_WRITE_ERROR_PREFIX)
+        for line in checked.stderr.splitlines()
+        if line.startswith(publisher.PUBLISHER_WRITE_ERROR_PREFIX)
+    )
     details = json.loads(diagnostic)
     assert details["operation"] == "inspect"
     assert cause in details["error"] and leaf in details["error"]
@@ -365,8 +412,9 @@ def test_discard_backup_read_error_keeps_item_cause_and_readability(
     assert "readable" in result.output and "natively" not in result.output
     assert "invalid-or-semantic" not in result.output
     assert "Backups were kept in" in result.output
-    assert (discard_tests.backup_stamp(case) / "config/opencode/AGENTS.md").read_bytes() \
-        == b"canonical edit\n"
+    assert (
+        discard_tests.backup_stamp(case) / "config/opencode/AGENTS.md"
+    ).read_bytes() == b"canonical edit\n"
     assert discard_tests.roots(case) == before
 
 
@@ -375,8 +423,11 @@ def test_discard_backup_read_error_keeps_item_cause_and_readability(
 def test_canonical_view_read_refusals_keep_existing_class(discard_case, origin):
     case = discard_case
     canonical = case.project / "config"
-    leaf = (canonical / "opencode/AGENTS.md" if origin == "seed"
-            else canonical / publisher.CANONICAL_MANIFEST_NAME)
+    leaf = (
+        canonical / "opencode/AGENTS.md"
+        if origin == "seed"
+        else canonical / publisher.CANONICAL_MANIFEST_NAME
+    )
     mode = leaf.stat().st_mode & 0o7777
     leaf.chmod(0)
     try:

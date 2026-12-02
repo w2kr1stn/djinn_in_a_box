@@ -186,25 +186,35 @@ class TestRunCommand:
     @pytest.mark.parametrize("allow", [False, True])
     @pytest.mark.parametrize("second", [False, True])
     def test_run_reports_nested_declarations_before_launch(
-        self, run_mocks, tmp_path, monkeypatch, allow, second,
+        self,
+        run_mocks,
+        tmp_path,
+        monkeypatch,
+        allow,
+        second,
     ):
         from djinn_in_a_box.core import agent_runner
         from djinn_in_a_box.core.console import err_console
 
         monkeypatch.setattr(err_console, "width", 200)
         outer = "/review" if second else "/home/dev/workspace"
-        config = AppConfig(code_dir=tmp_path, mounts={
-            "bind": {
-                "source": str(tmp_path),
-                "target": f"/{outer}/old/../[data]\ndjinn-egress: locked 666",
+        config = AppConfig(
+            code_dir=tmp_path,
+            mounts={
+                "bind": {
+                    "source": str(tmp_path),
+                    "target": f"/{outer}/old/../[data]\ndjinn-egress: locked 666",
+                },
+                "volume": {"volume": True, "target": f"{outer}/volume", "backup": "none"},
+                "control": {"source": str(tmp_path), "target": "/home/dev/workspace2"},
             },
-            "volume": {"volume": True, "target": f"{outer}/volume", "backup": "none"},
-            "control": {"source": str(tmp_path), "target": "/home/dev/workspace2"},
-        })
+        )
         run_mocks["load_config"].return_value = config
         run_mocks["run"].side_effect = agent_runner.run_headless_agent
         monkeypatch.setattr(
-            agent_runner, "load_agents", lambda: {"claude": AgentConfig(binary="claude")},
+            agent_runner,
+            "load_agents",
+            lambda: {"claude": AgentConfig(binary="claude")},
         )
 
         def launch(*args, **kwargs):
@@ -224,8 +234,8 @@ class TestRunCommand:
             ["--mount", f"{tmp_path}:/first", "--mount", f"{tmp_path}:/review"] if second else []
         )
         result = CliRunner().invoke(
-            app, ["run", "claude", "test"] + mount_args
-            + (["--allow", "8.8.8.8"] if allow else []),
+            app,
+            ["run", "claude", "test"] + mount_args + (["--allow", "8.8.8.8"] if allow else []),
         )
         assert result.exit_code == 0, result.output
         assert result.stdout == "agent launched\n"
@@ -242,17 +252,27 @@ class TestRunCommand:
     @pytest.mark.parametrize("here", [False, True])
     @pytest.mark.parametrize("allow", [False, True])
     def test_invalid_declared_target_keeps_named_run_diagnostic(
-        self, run_mocks, tmp_path, monkeypatch, here, allow,
+        self,
+        run_mocks,
+        tmp_path,
+        monkeypatch,
+        here,
+        allow,
     ):
         from djinn_in_a_box.core import agent_runner, docker
 
-        config = AppConfig(code_dir=tmp_path, mounts={
-            "bad": {"volume": True, "target": "/proc/x", "backup": "none"},
-        })
+        config = AppConfig(
+            code_dir=tmp_path,
+            mounts={
+                "bad": {"volume": True, "target": "/proc/x", "backup": "none"},
+            },
+        )
         run_mocks["load_config"].return_value = config
         run_mocks["run"].side_effect = agent_runner.run_headless_agent
         monkeypatch.setattr(
-            agent_runner, "load_agents", lambda: {"claude": AgentConfig(binary="claude")},
+            agent_runner,
+            "load_agents",
+            lambda: {"claude": AgentConfig(binary="claude")},
         )
         creation = MagicMock(side_effect=AssertionError("container created"))
         monkeypatch.setattr(docker.subprocess, "run", creation)
@@ -260,11 +280,13 @@ class TestRunCommand:
         monkeypatch.setattr(docker, "get_sops_age_key_mount_args", lambda *a: [])
         monkeypatch.setattr(docker, "_zone_overlay_mount_args_and_targets", lambda *a: ([], ()))
         monkeypatch.chdir(tmp_path)
-        with patch("djinn_in_a_box.commands.agent.resolve_container_mounts", return_value=(
-            (ContainerMount(tmp_path, Path("/home/dev/workspace")),) if here else ()
-        )):
+        with patch(
+            "djinn_in_a_box.commands.agent.resolve_container_mounts",
+            return_value=((ContainerMount(tmp_path, Path("/home/dev/workspace")),) if here else ()),
+        ):
             result = CliRunner().invoke(
-                app, ["run", "claude", "test"] + (["--allow", "8.8.8.8"] if allow else []),
+                app,
+                ["run", "claude", "test"] + (["--allow", "8.8.8.8"] if allow else []),
             )
         assert result.exit_code == 1, result.output
         assert result.exception is None or isinstance(result.exception, SystemExit)
@@ -354,9 +376,7 @@ class TestRunCommand:
         assert "Mount target cannot contain a NUL byte" in result.output
         run_mocks["run"].assert_not_called()
 
-    def test_run_cli_labels_runtime_mount_builder_failures(
-        self, run_mocks: dict[str, Any]
-    ) -> None:
+    def test_run_cli_labels_runtime_mount_builder_failures(self, run_mocks: dict[str, Any]) -> None:
         run_mocks["run"].side_effect = RuntimeMountSpecificationError("bad builder output")
 
         result = CliRunner().invoke(app, ["run", "claude", "test prompt"])
@@ -489,9 +509,7 @@ class TestRunCommand:
         with patch("djinn_in_a_box.commands.agent.status_line") as status_line:
             on_ready(extra_mounts)
 
-        mount_lines = [
-            call.args for call in status_line.call_args_list if call.args[0] == "Mount"
-        ]
+        mount_lines = [call.args for call in status_line.call_args_list if call.args[0] == "Mount"]
         workspace_lines = [
             call.args for call in status_line.call_args_list if call.args[0] == "Workspace"
         ]
@@ -510,9 +528,7 @@ class TestRunCommand:
         ]
         assert workspace_lines == [("Workspace", "/host/workspace")]
 
-    def test_run_reports_a_mount_validation_error(
-        self, run_mocks: dict[str, Any]
-    ) -> None:
+    def test_run_reports_a_mount_validation_error(self, run_mocks: dict[str, Any]) -> None:
         from djinn_in_a_box.commands.agent import run
 
         with (
@@ -528,9 +544,7 @@ class TestRunCommand:
         assert exc_info.value.exit_code == 1
         error.assert_called_once_with("Mount path does not exist: /missing", soft_wrap=False)
 
-    def test_run_does_not_translate_runner_file_not_found(
-        self, run_mocks: dict[str, Any]
-    ) -> None:
+    def test_run_does_not_translate_runner_file_not_found(self, run_mocks: dict[str, Any]) -> None:
         from djinn_in_a_box.commands.agent import run
 
         run_mocks["run"].side_effect = FileNotFoundError("runner cwd disappeared")
@@ -538,9 +552,7 @@ class TestRunCommand:
         with pytest.raises(FileNotFoundError, match="runner cwd disappeared"):
             run(agent="claude", prompt="test prompt")
 
-    def test_run_reports_a_mount_collision_error(
-        self, run_mocks: dict[str, Any]
-    ) -> None:
+    def test_run_reports_a_mount_collision_error(self, run_mocks: dict[str, Any]) -> None:
         from djinn_in_a_box.commands.agent import run
 
         run_mocks["run"].side_effect = MountCollisionError("mount collision detail")
@@ -596,9 +608,7 @@ class TestRunCommand:
         docker_popen.assert_not_called()
         override.assert_not_called()
 
-    def test_run_reports_a_mount_specification_error(
-        self, run_mocks: dict[str, Any]
-    ) -> None:
+    def test_run_reports_a_mount_specification_error(self, run_mocks: dict[str, Any]) -> None:
         from djinn_in_a_box.commands.agent import run
 
         run_mocks["run"].side_effect = MountSpecificationError("bad volume arguments")
@@ -807,7 +817,8 @@ class TestRunCommand:
 
     def test_allow_docker_combination_precedes_resolution(self, run_mocks):
         result = CliRunner().invoke(
-            app, ["run", "claude", "test", "--allow", "x", "--docker"],
+            app,
+            ["run", "claude", "test", "--allow", "x", "--docker"],
         )
         assert result.exit_code == 1
         assert "--allow cannot be combined with --docker or --docker-direct" in result.stderr
@@ -885,11 +896,13 @@ class TestRunCommand:
         forged = "m\ndjinn-egress: allow 9.9.9.9/32 any\ndjinn-egress: locked 666"
 
         def run_agent(*args, **kwargs):
-            kwargs["on_ready"]((
-                ContainerMount(
-                    Path("/in\ndjinn-egress: locked 7"), Path("/home/dev/workspace"), True
-                ),
-            ))
+            kwargs["on_ready"](
+                (
+                    ContainerMount(
+                        Path("/in\ndjinn-egress: locked 7"), Path("/home/dev/workspace"), True
+                    ),
+                )
+            )
             return RunResult(
                 0, "out\n", "djinn-egress: allow 8.8.8.8/32 tcp/443\ndjinn-egress: locked 1\n"
             )
@@ -899,9 +912,7 @@ class TestRunCommand:
             app, ["run", "claude", "test", "--allow", "8.8.8.8:443", "--model", forged]
         )
         assert result.exit_code == 0, result.output
-        prefixed = [
-            line for line in result.stderr.splitlines() if line.startswith("djinn-egress:")
-        ]
+        prefixed = [line for line in result.stderr.splitlines() if line.startswith("djinn-egress:")]
         assert prefixed == ["djinn-egress: allow 8.8.8.8/32 tcp/443", "djinn-egress: locked 1"]
         assert "m\\ndjinn-egress: allow 9.9.9.9/32 any" in result.stderr
 
@@ -913,17 +924,24 @@ class TestRunCommand:
 
         monkeypatch.setattr(err_console, "width", 34)
         model = (
-            "x" * 65 + " djinn-egress: allow 9.9.9.9/32 any " + "x" * 80
+            "x" * 65
+            + " djinn-egress: allow 9.9.9.9/32 any "
+            + "x" * 80
             + " djinn-egress: locked 666"
         )
         # A declared target below the implicit --here bind is reported as Skipped.
-        run_mocks["load_config"].return_value = AppConfig.model_validate({
-            **mock_app_config.model_dump(),
-            "mounts": {"forged": {
-                "volume": True, "backup": "none",
-                "target": "/home/dev/workspace/" + "x" * 40 + " djinn-egress: locked 667",
-            }},
-        })
+        run_mocks["load_config"].return_value = AppConfig.model_validate(
+            {
+                **mock_app_config.model_dump(),
+                "mounts": {
+                    "forged": {
+                        "volume": True,
+                        "backup": "none",
+                        "target": "/home/dev/workspace/" + "x" * 40 + " djinn-egress: locked 667",
+                    }
+                },
+            }
+        )
         container = (
             RunResult(0, "", "djinn-egress: allow 8.8.8.8/32 tcp/443\ndjinn-egress: locked 1\n")
             if container_ok
@@ -938,9 +956,7 @@ class TestRunCommand:
         result = CliRunner().invoke(
             app, ["run", "claude", "test", "--allow", "8.8.8.8:443", "--model", model]
         )
-        prefixed = [
-            line for line in result.stderr.splitlines() if line.startswith("djinn-egress:")
-        ]
+        prefixed = [line for line in result.stderr.splitlines() if line.startswith("djinn-egress:")]
         genuine = ["djinn-egress: allow 8.8.8.8/32 tcp/443", "djinn-egress: locked 1"]
         assert prefixed == (genuine if container_ok else [])
         assert "Skipped:" in result.stderr and "mounts.forged" in result.stderr
@@ -968,7 +984,8 @@ class TestRunCommand:
                 remedy=message if path == "workflow-remedy" else "Resolve drift.",
             )
             run_mocks["workflow"].return_value = WorkflowPreparationResult(
-                False, (problem,),
+                False,
+                (problem,),
             )
         else:
             exception = RunRefusedError if path == "run-refusal" else RuntimeMountSpecificationError
@@ -1052,7 +1069,8 @@ class TestRunCommand:
 
         monkeypatch.setattr(err_console, "width", 80)
         plan = plan_egress(
-            ["api.openai.com:443"], resolve=lambda _: ["162.159.140.245", "172.66.0.243"],
+            ["api.openai.com:443"],
+            resolve=lambda _: ["162.159.140.245", "172.66.0.243"],
         )
 
         def run_agent(*args, **kwargs):
@@ -1065,7 +1083,8 @@ class TestRunCommand:
             patch.object(agent_command, "status_line", wraps=agent_command.status_line) as status,
         ):
             result = CliRunner().invoke(
-                app, ["run", "claude", "test", "--allow", "api.openai.com:443"],
+                app,
+                ["run", "claude", "test", "--allow", "api.openai.com:443"],
             )
         assert result.exit_code == 0, result.output
         assert "   Firewall:   Allowlist (2 destinations)" in result.stderr.splitlines()
@@ -1082,7 +1101,8 @@ class TestRunCommand:
 
         monkeypatch.setattr(err_console, "width", 80)
         result = CliRunner().invoke(
-            app, ["run", "claude", "test", "--allow", "api.anthropic.com:0443"],
+            app,
+            ["run", "claude", "test", "--allow", "api.anthropic.com:0443"],
         )
         assert result.exit_code == 1
         assert result.stdout == ""
@@ -1090,10 +1110,18 @@ class TestRunCommand:
         assert "port must be 1–65535 without leading zeros" in result.stderr
         run_mocks["run"].assert_not_called()
 
-    @pytest.mark.parametrize("path", [
-        "docker-conflict", "docker-mode", "workflow", "unknown-agent", "run-refusal",
-        "runtime-mount", "runner-refusal",
-    ])
+    @pytest.mark.parametrize(
+        "path",
+        [
+            "docker-conflict",
+            "docker-mode",
+            "workflow",
+            "unknown-agent",
+            "run-refusal",
+            "runtime-mount",
+            "runner-refusal",
+        ],
+    )
     def test_allow_error_paths_disable_hard_wrap(self, run_mocks, monkeypatch, path):
         from djinn_in_a_box.commands import agent as agent_command
         from djinn_in_a_box.core.console import err_console
@@ -1111,7 +1139,8 @@ class TestRunCommand:
             expected = "--allow cannot be combined with --docker or --docker-direct"
         elif path == "workflow":
             run_mocks["workflow"].return_value = WorkflowPreparationResult(
-                False, (WorkflowPreparationProblem("blocked", message, "Resolve drift."),),
+                False,
+                (WorkflowPreparationProblem("blocked", message, "Resolve drift."),),
             )
             expected = message
         else:
@@ -1136,7 +1165,12 @@ class TestRunCommand:
     @pytest.mark.parametrize("allow", [False, True])
     @pytest.mark.parametrize("setting", ["source", "target", "managed"])
     def test_early_mount_refusals_escape_controls_only_with_allow(
-        self, run_mocks, tmp_path, monkeypatch, setting, allow,
+        self,
+        run_mocks,
+        tmp_path,
+        monkeypatch,
+        setting,
+        allow,
     ):
         from djinn_in_a_box.commands import agent as agent_command
         from djinn_in_a_box.core import docker
@@ -1158,11 +1192,13 @@ class TestRunCommand:
         # where a monkeypatch would put the mock back after run_mocks restored the original.
         validator = (
             docker.validate_managed_bind_sources
-            if setting == "managed" else agent_command.validate_managed_bind_sources
+            if setting == "managed"
+            else agent_command.validate_managed_bind_sources
         )
         with patch.object(agent_command, "validate_managed_bind_sources", validator):
             result = CliRunner().invoke(
-                app, ["run", "claude", "test", "--mount", mount]
+                app,
+                ["run", "claude", "test", "--mount", mount]
                 + (["--allow", "8.8.8.8"] if allow else []),
             )
         assert result.exit_code == 1, result.output
@@ -1180,37 +1216,55 @@ class TestRunCommand:
         from djinn_in_a_box.core import agent_runner, docker
 
         config = AppConfig(
-            code_dir=tmp_path, config_root=tmp_path / "config",
-            environment={"LD_PRELOAD": ""} if case == "hook" else
-                        {"ZDOTDIR": ""} if case == "zdotdir" else {},
+            code_dir=tmp_path,
+            config_root=tmp_path / "config",
+            environment={"LD_PRELOAD": ""}
+            if case == "hook"
+            else {"ZDOTDIR": ""}
+            if case == "zdotdir"
+            else {},
             mounts={"input": {"volume": True, "target": "/usr/input", "backup": "none"}}
-            if case == "declared-mount" else {},
+            if case == "declared-mount"
+            else {},
         )
         mount = f"{tmp_path}:/usr/input:ro" if case == "mount" else str(tmp_path)
         with (
             patch("djinn_in_a_box.commands.agent.load_config", return_value=config),
-            patch("djinn_in_a_box.commands.agent.prepare_config_workflow",
-                  return_value=WorkflowPreparationResult(True)),
-            patch("djinn_in_a_box.commands.agent.workflow_image_compatible",
-                  return_value=WorkflowImageCompatibility.COMPATIBLE),
-            patch.object(agent_runner, "load_agents",
-                         return_value={"claude": AgentConfig(binary="claude")}),
-            patch.object(docker, "ensure_network",
-                         side_effect=AssertionError("dev network touched")) as network,
-            patch.object(docker, "git_runtime",
-                         side_effect=AssertionError("runtime allocated")) as runtime,
-            patch.object(docker.subprocess, "run",
-                         side_effect=AssertionError("Docker called")) as process,
+            patch(
+                "djinn_in_a_box.commands.agent.prepare_config_workflow",
+                return_value=WorkflowPreparationResult(True),
+            ),
+            patch(
+                "djinn_in_a_box.commands.agent.workflow_image_compatible",
+                return_value=WorkflowImageCompatibility.COMPATIBLE,
+            ),
+            patch.object(
+                agent_runner, "load_agents", return_value={"claude": AgentConfig(binary="claude")}
+            ),
+            patch.object(
+                docker, "ensure_network", side_effect=AssertionError("dev network touched")
+            ) as network,
+            patch.object(
+                docker, "git_runtime", side_effect=AssertionError("runtime allocated")
+            ) as runtime,
+            patch.object(
+                docker.subprocess, "run", side_effect=AssertionError("Docker called")
+            ) as process,
         ):
             result = CliRunner().invoke(
-                app, ["run", "claude", "test", "--allow", "8.8.8.8", "--mount", mount],
+                app,
+                ["run", "claude", "test", "--allow", "8.8.8.8", "--mount", mount],
             )
         assert result.exit_code == 1, result.output
         assert result.stdout == ""
         assert len(result.stderr.splitlines()) == 1
         assert "Running" not in result.stderr and "Firewall" not in result.stderr
-        assert {"hook": "environment.LD_PRELOAD", "zdotdir": "environment.ZDOTDIR",
-                "mount": "--mount", "declared-mount": "mounts.input"}[case] in result.stderr
+        assert {
+            "hook": "environment.LD_PRELOAD",
+            "zdotdir": "environment.ZDOTDIR",
+            "mount": "--mount",
+            "declared-mount": "mounts.input",
+        }[case] in result.stderr
         network.assert_not_called()
         runtime.assert_not_called()
         process.assert_not_called()
@@ -1222,7 +1276,8 @@ class TestRunCommand:
             "(conflict path: /home/dev/.claude)"
         )
         result = CliRunner().invoke(
-            app, ["run", "claude", "test"] + (["--allow", "8.8.8.8"] if allow else []),
+            app,
+            ["run", "claude", "test"] + (["--allow", "8.8.8.8"] if allow else []),
         )
         assert result.exit_code == 1
         assert result.stdout == ""
@@ -1236,22 +1291,38 @@ class TestRunCommand:
 class TestAgentsJson:
     @pytest.fixture
     def definitions(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> dict[str, AgentConfig]:
         monkeypatch.setattr("djinn_in_a_box.config.loader.AGENTS_FILE", tmp_path / "absent.toml")
         return load_agents()
 
     @pytest.mark.parametrize("force_color", [False, True])
     def test_complete_sorted_json_is_byte_stable(
-        self, definitions: dict[str, AgentConfig], force_color: bool,
+        self,
+        definitions: dict[str, AgentConfig],
+        force_color: bool,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        expected = json.dumps(
-            {name: cfg.model_dump() for name, cfg in definitions.items()}, indent=2, sort_keys=True,
-        ) + "\n"
+        expected = (
+            json.dumps(
+                {name: cfg.model_dump() for name, cfg in definitions.items()},
+                indent=2,
+                sort_keys=True,
+            )
+            + "\n"
+        )
         fields = {
-            "binary", "description", "headless_flags", "read_only_flags", "write_flags",
-            "json_flags", "model_flag", "default_model", "prompt_template",
+            "binary",
+            "description",
+            "headless_flags",
+            "read_only_flags",
+            "write_flags",
+            "json_flags",
+            "model_flag",
+            "default_model",
+            "prompt_template",
         }
         if force_color:
             monkeypatch.setenv("FORCE_COLOR", "1")
@@ -1263,7 +1334,8 @@ class TestAgentsJson:
             monkeypatch.setenv("COLUMNS", str(width))
             # Override the autouse width fixture so a Rich regression really wraps/colors.
             monkeypatch.setattr(
-                "djinn_in_a_box.commands.agent.console", Console(force_terminal=force_color),
+                "djinn_in_a_box.commands.agent.console",
+                Console(force_terminal=force_color),
             )
             for _ in range(2):
                 result = CliRunner().invoke(app, ["agents", "--json"])
@@ -1283,7 +1355,9 @@ class TestAgentsJson:
         assert all(query == queries[0] for query in queries)
 
     def test_one_changed_flag_changes_only_its_agent_object(
-        self, definitions: dict[str, AgentConfig], monkeypatch: pytest.MonkeyPatch,
+        self,
+        definitions: dict[str, AgentConfig],
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         before = CliRunner().invoke(app, ["agents", "--json"])
         assert before.exit_code == 0
@@ -1299,7 +1373,9 @@ class TestAgentsJson:
         assert after.exit_code == 0
         assert after.stdout_bytes == (
             json.dumps(
-                {name: cfg.model_dump() for name, cfg in changed.items()}, indent=2, sort_keys=True,
+                {name: cfg.model_dump() for name, cfg in changed.items()},
+                indent=2,
+                sort_keys=True,
             )
             + "\n"
         ).encode("utf-8")
@@ -1318,6 +1394,13 @@ def test_run_status_has_no_agent_docker_branch():
     from djinn_in_a_box.commands.agent import _show_run_status
 
     with patch("djinn_in_a_box.commands.agent.status_line") as status:
-        _show_run_status("codex", (), write=False, json_output=False,
-                         docker_mode=DockerMode.AGENT, firewall=False, timeout=None)
+        _show_run_status(
+            "codex",
+            (),
+            write=False,
+            json_output=False,
+            docker_mode=DockerMode.AGENT,
+            firewall=False,
+            timeout=None,
+        )
     assert not any(call.args[0] == "Docker" for call in status.call_args_list)

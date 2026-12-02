@@ -228,10 +228,7 @@ def _load_agents_from_toml(path: Path) -> dict[str, AgentConfig]:
     if (
         not isinstance(agents_data, dict)
         or not agents_data
-        or any(
-            not isinstance(value, dict)
-            for value in cast(dict[str, Any], agents_data).values()
-        )
+        or any(not isinstance(value, dict) for value in cast(dict[str, Any], agents_data).values())
     ):
         raise _agents_content_error(
             f"No agents defined in {path}. Expected [agents.<name>] sections."

@@ -712,9 +712,7 @@ def _check_host_repository(git_dir: Path) -> None:
     except UnicodeDecodeError as exc:
         raise ValueError(f"cannot decode {config}: {exc}") from exc
     records = [record.partition("\n") for record in decoded.split("\0") if record]
-    remotes = {
-        key[7:].rsplit(".", 1)[0] for key, _, _ in records if key.startswith("remote.")
-    }
+    remotes = {key[7:].rsplit(".", 1)[0] for key, _, _ in records if key.startswith("remote.")}
     for key, _, value in records:
         if _HOST_GIT_KEYS.fullmatch(key) is None:
             raise ValueError(f"refused Git key {key!r} in {config}")
@@ -913,9 +911,7 @@ def _publisher_lock_failure(value: str) -> str | None:
     problem = _publisher_lock_problem(value)
     if problem is None:
         return None
-    return (
-        f"OpenCode workflow refresh failed: {problem[0]}. Remedy: {problem[1]}"
-    )
+    return f"OpenCode workflow refresh failed: {problem[0]}. Remedy: {problem[1]}"
 
 
 def _publisher_write_failure(value: str) -> str | None:

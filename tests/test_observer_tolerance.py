@@ -181,8 +181,13 @@ def attached(git_inputs, fake, tmp_path, monkeypatch, request):
     assert agent_keys(root / "export/auth.sock") == expected
     try:
         yield SimpleNamespace(
-            root=root, observer=observer, expected=expected, fake=fake, runtime=runtime,
-            public=git_inputs.git.identities["git-work"].public_key_file, tmp=tmp_path,
+            root=root,
+            observer=observer,
+            expected=expected,
+            fake=fake,
+            runtime=runtime,
+            public=git_inputs.git.identities["git-work"].public_key_file,
+            tmp=tmp_path,
         )
     finally:
         if observer.poll() is None:
@@ -353,8 +358,11 @@ def _lock_is_held(path: Path) -> bool:
 def test_lock_free_dev_inspection_failure_for_one_tick(attached, mode, word):
     """L4: a failed lock-free inspection is unknown; the hit counter proves it happened."""
     fire(attached, mode, "free")
-    wait_for(lambda: word in (attached.root / "observer.log").read_text(), 15,
-             f"observer never logged {word}: {evidence(attached)}")
+    wait_for(
+        lambda: word in (attached.root / "observer.log").read_text(),
+        15,
+        f"observer never logged {word}: {evidence(attached)}",
+    )
     if mode == "spawn":
         attached.fake.binary.chmod(0o700)
     before = len(calls(attached))
@@ -438,7 +446,8 @@ def test_filter_death_is_rebound_and_published(attached):
         resource.prlimit(pid, resource.RLIMIT_NOFILE, (soft, hard))
     wait_for(
         lambda: json.loads((attached.root / "state.json").read_text()).get("filter_rebinds"),
-        20, evidence(attached),
+        20,
+        evidence(attached),
     )
     assert_survived(attached)
     published = json.loads((attached.root / "state.json").read_text())["filter_rebinds"]
@@ -1058,9 +1067,11 @@ def test_process_alive_is_tri_state(tmp_path, monkeypatch):
     assert host_runtime.process_alive(2**22 + 12345, token) is False
     real = Path.read_text
     monkeypatch.setattr(
-        Path, "read_text",
+        Path,
+        "read_text",
         lambda self, *a, **k: (_ for _ in ()).throw(PermissionError(13, "denied"))
-        if str(self) == f"/proc/{os.getpid()}/stat" else real(self, *a, **k),
+        if str(self) == f"/proc/{os.getpid()}/stat"
+        else real(self, *a, **k),
     )
     assert host_runtime.process_alive(os.getpid(), token) is None
 
@@ -1248,9 +1259,7 @@ def test_replacement_keeps_state_cause_and_resources(inproc, steps, other, runni
     """X1/E3b: a replaced or relabelled dev is foreign, running or stopped."""
     inproc.prepare(resources=COMPANIONS)
     replacement = ("dev-2", running, "g1") if other == "id" else ("dev-1", running, "g9")
-    inproc.hook = lambda h, inside: (
-        setattr(h, "dev", replacement) if h.clock.ticks >= 4 else None
-    )
+    inproc.hook = lambda h, inside: (setattr(h, "dev", replacement) if h.clock.ticks >= 4 else None)
     inproc.stop_at = 40  # a regression fails the assertions below instead of hanging
     inproc.run()
     state = inproc.state()
@@ -1265,9 +1274,7 @@ def test_git_only_replacement_keeps_state_and_cause(inproc, other, running):
     """X1/E3b without resources: the Git-only fallback never clears a replacement's state."""
     inproc.prepare(resources={})
     replacement = ("dev-2", running, "g1") if other == "id" else ("dev-1", running, "g9")
-    inproc.hook = lambda h, inside: (
-        setattr(h, "dev", replacement) if h.clock.ticks >= 4 else None
-    )
+    inproc.hook = lambda h, inside: (setattr(h, "dev", replacement) if h.clock.ticks >= 4 else None)
     inproc.stop_at = 40
     inproc.run()
     state = inproc.state()
@@ -1447,6 +1454,7 @@ def test_other_writer_failures_keep_the_remaining_channels(gitted, monkeypatch, 
         monkeypatch.setattr(post_mortem, "record", lambda *a, **k: None)
         gitted.keys.results = [frozenset({b"unexpected"})]
     else:
+
         def keys(path):
             (gitted.root / "export").chmod(0o500)  # the cause file cannot be written
             return frozenset({b"unexpected"})
@@ -1548,8 +1556,9 @@ def filters(tmp_path, monkeypatch):
 
     def build(name="auth.sock", script=(), clients=None):
         directory = Path(tempfile.mkdtemp(prefix="djinn-f-"))
-        server = git_agent.AgentFilter(directory / name, directory / "agent.sock",
-                                       frozenset(), clients)
+        server = git_agent.AgentFilter(
+            directory / name, directory / "agent.sock", frozenset(), clients
+        )
         server.listener = ScriptedListener(server.listener, script, flaky)
         errors: list[BaseException] = []
 
@@ -1595,8 +1604,12 @@ def test_filter_survives_a_failed_client_thread_start(filters):
 def test_consecutive_failure_counter(filters):
     """F8: one counter, reset only by a successful dispatch, ending the thread at 50."""
     server, thread, errors = filters(
-        script=["oserror"] * 25 + ["stream-fail"] * 24 + ["stream"]
-        + ["oserror"] * 25 + ["stream-fail"] * 24 + ["wait"]
+        script=["oserror"] * 25
+        + ["stream-fail"] * 24
+        + ["stream"]
+        + ["oserror"] * 25
+        + ["stream-fail"] * 24
+        + ["wait"]
     )
     thread.start()
     assert server.listener.reached.wait(10), "the filter ended before the script was consumed"
@@ -2153,9 +2166,7 @@ def test_post_bind_inode_read_failure_strands_no_socket(gitted, quick_filter, mo
     assert len(rebind_stamps(capsys)) == 2  # the failed and the working attempt
 
 
-def test_retirement_failure_is_a_logged_rebind_attempt(
-    gitted, quick_filter, monkeypatch, capsys
-):
+def test_retirement_failure_is_a_logged_rebind_attempt(gitted, quick_filter, monkeypatch, capsys):
     """G2: retire fails once; the consumed attempt has its line and its place in the history."""
     real = Path.unlink
     state = {"raised": 0}
@@ -2173,7 +2184,8 @@ def test_retirement_failure_is_a_logged_rebind_attempt(
     log = capsys.readouterr().err.splitlines()
     outcomes = [
         (line.split(" ", 1)[0], "failed" if "rebind failed" in line else "ok")
-        for line in log if "observer: Git agent filter reb" in line
+        for line in log
+        if "observer: Git agent filter reb" in line
     ]
     assert [o for _, o in outcomes] == ["failed", "ok"]
     failed_line = next(line for line in log if "rebind failed" in line)
@@ -2189,8 +2201,10 @@ def test_exhaustion_through_retirement_failures_keeps_every_attempt(
 
     def unlink(self, *args, **kwargs):
         if (
-            failing["on"] and self == gitted.root / "export/auth.sock"
-            and gitted.workers and not gitted.workers[0].is_alive()
+            failing["on"]
+            and self == gitted.root / "export/auth.sock"
+            and gitted.workers
+            and not gitted.workers[0].is_alive()
         ):
             raise OSError(5, "retire failed")
         return real(self, *args, **kwargs)

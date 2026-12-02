@@ -34,16 +34,26 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def publisher(case, target, *, check=False):
     argv = [
-        sys.executable, str(Path(workflow_publisher.__file__)),
-        "--view", str(case.project / "config/opencode"),
-        "--canonical-root", str(case.project / "config"),
-        "--target", str(target), "--manifest", str(target / RUNTIME_MANIFEST_NAME),
-        "--ignore", "opencode.json", "--profile", "opencode",
+        sys.executable,
+        str(Path(workflow_publisher.__file__)),
+        "--view",
+        str(case.project / "config/opencode"),
+        "--canonical-root",
+        str(case.project / "config"),
+        "--target",
+        str(target),
+        "--manifest",
+        str(target / RUNTIME_MANIFEST_NAME),
+        "--ignore",
+        "opencode.json",
+        "--profile",
+        "opencode",
     ]
     if check:
         argv.append("--check")
-    return subprocess.run(argv, capture_output=True, text=True, check=False,
-                          stdin=subprocess.DEVNULL, timeout=5)
+    return subprocess.run(
+        argv, capture_output=True, text=True, check=False, stdin=subprocess.DEVNULL, timeout=5
+    )
 
 
 def commands(text):
@@ -51,8 +61,7 @@ def commands(text):
 
 
 @pytest.mark.parametrize("host_side_canonical_edit", [False, True])
-def test_four_copy_incident_follow_printed_remedy(request, monkeypatch,
-                                                host_side_canonical_edit):
+def test_four_copy_incident_follow_printed_remedy(request, monkeypatch, host_side_canonical_edit):
     case = request.getfixturevalue("discard_case")
     # Step 1: fixture ran config sync and start's Codex delivery. Run the actual
     # container entrypoint-equivalent publisher CLI for the fourth visible copy.
@@ -77,8 +86,11 @@ def test_four_copy_incident_follow_printed_remedy(request, monkeypatch,
     # applied here. Dynamic EROFS proof belongs to the isolated live check.
     compose = yaml.safe_load((ROOT / "docker-compose.yml").read_text())
     mounts = compose["x-common-volumes"]
-    seed_binds = [entry.split(":") for entry in mounts if isinstance(entry, str)
-                  and entry.split(":")[1] == "/home/dev/.opencode/seed"]
+    seed_binds = [
+        entry.split(":")
+        for entry in mounts
+        if isinstance(entry, str) and entry.split(":")[1] == "/home/dev/.opencode/seed"
+    ]
     assert seed_binds == [["./config/opencode", "/home/dev/.opencode/seed", "ro"]]
     seed = case.project / "config/opencode/AGENTS.md"
     assert seed.read_bytes() == b"original\n"
@@ -110,7 +122,9 @@ def test_four_copy_incident_follow_printed_remedy(request, monkeypatch,
         assert audit.drift_classes == (DriftClass.SOURCE_CHANGED,)
     before = roots(case)
     refused = workflow.prepare_config_workflow(
-        case.project, workflow.start_workflow_targets(case.config), require_compose_host_env=True,
+        case.project,
+        workflow.start_workflow_targets(case.config),
+        require_compose_host_env=True,
     )
     assert not refused.success
     refusal = "\n".join(f"{p.message} Remedy: {p.remedy}" for p in refused.problems)
@@ -190,7 +204,9 @@ def test_four_copy_incident_follow_printed_remedy(request, monkeypatch,
     monkeypatch.setattr(workflow, "sync_config", synchronize)
     monkeypatch.setattr(workflow, "_deliver_target", deliver)
     assert workflow.prepare_config_workflow(
-        case.project, workflow.start_workflow_targets(case.config), require_compose_host_env=True,
+        case.project,
+        workflow.start_workflow_targets(case.config),
+        require_compose_host_env=True,
     ).success
     clean_status = CliRunner().invoke(app, ["config", "status"])
     assert clean_status.exit_code == 0, clean_status.output

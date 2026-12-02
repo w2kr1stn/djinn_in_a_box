@@ -21,7 +21,9 @@ def package_environment(**extra):
 
 @pytest.mark.parametrize("command", [False, True])
 @pytest.mark.parametrize(
-    "marker", [None, "", "203.0.113.10/32/tcp/443"], ids=["unset", "empty", "allowlist"],
+    "marker",
+    [None, "", "203.0.113.10/32/tcp/443"],
+    ids=["unset", "empty", "allowlist"],
 )
 @pytest.mark.parametrize("case", ["success", "failure", "missing"])
 def test_packages_section_order_and_failure_continue(tmp_path, case, marker, command):
@@ -87,7 +89,7 @@ def test_packages_section_order_and_failure_continue(tmp_path, case, marker, com
     if not command:
         prefix += ["SECTION Codex daemon", "POLICY_RAN"]
     prefix += ["SECTION Packages"]
-    assert lines[:len(prefix)] == prefix
+    assert lines[: len(prefix)] == prefix
     assert lines[-2:] == ["SECTION Tools", "TOOLS_RAN"]
     assert ("REPLAY_RAN" in lines) == (not marker and case in ("success", "failure"))
     assert result.stderr.count("WARN") == int(not marker and case == "failure")
@@ -106,7 +108,7 @@ def test_packages_ownership_target():
     assert Path("/var/lib/djinn-packages") not in MANAGED_VOLUME_REPAIR_TARGETS
     assert len(MANAGED_VOLUME_REPAIR_TARGETS) == 5
     source = (ROOT / "scripts/entrypoint.sh").read_text()
-    loop = source[source.index("for dir in "):source.index("OWNERSHIP_REPAIR_HELPER=")]
+    loop = source[source.index("for dir in ") : source.index("OWNERSHIP_REPAIR_HELPER=")]
     assert "djinn-packages" not in loop
     assert "~/workspaces; do" in loop
 
@@ -116,7 +118,7 @@ def test_packages_ownership_target():
 def test_codex_daemon_step_guard_order_arguments_and_failure_continue(tmp_path, command, failure):
     source = (ROOT / "scripts/entrypoint.sh").read_text()
     assert source.count('ui_section "Codex daemon"') == 1
-    section = source[source.index('ui_section "MCP"'):source.index('ui_section "Tools"')]
+    section = source[source.index('ui_section "MCP"') : source.index('ui_section "Tools"')]
     assert "CODEX_DAEMON_POLICY_HELPER" in DJINN_ENV_KEYS
     assert "CODEX_HOME" in DJINN_ENV_KEYS
     mcp = tmp_path / "mcp.sh"
@@ -136,8 +138,7 @@ def test_codex_daemon_step_guard_order_arguments_and_failure_continue(tmp_path, 
         "set -euo pipefail\n"
         'ui_section() { print -u2 -- "SECTION $1"; }\n'
         'ui_warn() { print -u2 -- "WARN $1"; }\n'
-        'ui_info() { print -u2 -- "INFO $1"; }\n'
-        + section + "\nprint FOLLOWING_STARTUP_STEP\n"
+        'ui_info() { print -u2 -- "INFO $1"; }\n' + section + "\nprint FOLLOWING_STARTUP_STEP\n"
     )
     result = subprocess.run(
         ["zsh", str(harness)] + (["-c", "true"] if command else []),

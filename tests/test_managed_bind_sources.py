@@ -225,7 +225,8 @@ def test_colon_sources_are_refused_without_overlap_check(ground, monkeypatch, fa
         sources = [source_root]
     elif family == "config root":
         config = AppConfig(
-            code_dir=config.code_dir, config_root=source_root,
+            code_dir=config.code_dir,
+            config_root=source_root,
             local_root=config.code_dir.parent / "local",
             shared_root=config.code_dir.parent / "shared",
         )
@@ -311,10 +312,12 @@ def test_compose_writable_sources_match_managed_collector(ground):
 
     # Exercise every collector family; zone overlays belong to the credential
     # entries they overlay, rather than additional static Compose sources.
-    zones.ZONES_FILE.write_text("".join(
-        f'[zones.{name}]\nlocal = ["state"]\nshared = ["notes"]\n'
-        for name in zones.ZONE_CONTAINER_TARGETS
-    ))
+    zones.ZONES_FILE.write_text(
+        "".join(
+            f'[zones.{name}]\nlocal = ["state"]\nshared = ["notes"]\n'
+            for name in zones.ZONE_CONTAINER_TARGETS
+        )
+    )
     roots = docker.resolve_zone_roots(config)
     sources = [
         ("workspace", "${CODE_DIR}", config.code_dir),
@@ -495,12 +498,15 @@ def create(kind, config, mode):
     return docker.compose_run(config, options, interactive=kind == "attached")
 
 
-@pytest.mark.parametrize(("kind", "mode"), [
-    (kind, mode)
-    for kind in ("attached", "headless", "detached")
-    for mode in docker.DockerMode
-    if kind != "headless" or mode is not docker.DockerMode.AGENT
-])
+@pytest.mark.parametrize(
+    ("kind", "mode"),
+    [
+        (kind, mode)
+        for kind in ("attached", "headless", "detached")
+        for mode in docker.DockerMode
+        if kind != "headless" or mode is not docker.DockerMode.AGENT
+    ],
+)
 @pytest.mark.parametrize(
     "failure",
     ["overlap", "zones", "sessions", "default-root", "sessions-dotdot", "workspace-dotdot"],
@@ -539,8 +545,11 @@ def test_managed_refusal_precedes_all_creation(
         (docker, "validate_container_mounts"),
     ):
         if kind == "headless" and name in {
-            "_validate_desktop_env", "get_project_root", "get_compose_files",
-            "get_shell_mount_args", "get_sops_age_key_mount_args",
+            "_validate_desktop_env",
+            "get_project_root",
+            "get_compose_files",
+            "get_shell_mount_args",
+            "get_sops_age_key_mount_args",
             "_zone_overlay_mount_args_and_targets",
         }:
             # Guest S3 checks collect these sources before execution-input validation.
@@ -548,8 +557,10 @@ def test_managed_refusal_precedes_all_creation(
         spy = Mock(side_effect=AssertionError(f"unexpected {name}"))
         monkeypatch.setattr(obj, name, spy)
         spies.append(spy)
-    error_type = docker.RunRefusedError if kind == "headless" and failure == "zones" else (
-        MountSpecificationError
+    error_type = (
+        docker.RunRefusedError
+        if kind == "headless" and failure == "zones"
+        else (MountSpecificationError)
     )
     with pytest.raises(error_type) as exc:
         create(kind, config, mode)
@@ -570,12 +581,15 @@ def test_managed_refusal_precedes_all_creation(
         spy.assert_not_called()
 
 
-@pytest.mark.parametrize(("kind", "mode"), [
-    (kind, mode)
-    for kind in ("attached", "headless", "detached")
-    for mode in docker.DockerMode
-    if kind != "headless" or mode is not docker.DockerMode.AGENT
-])
+@pytest.mark.parametrize(
+    ("kind", "mode"),
+    [
+        (kind, mode)
+        for kind in ("attached", "headless", "detached")
+        for mode in docker.DockerMode
+        if kind != "headless" or mode is not docker.DockerMode.AGENT
+    ],
+)
 def test_literal_delivery_and_seed_exclusion(
     creators,
     monkeypatch,
@@ -827,17 +841,27 @@ def test_doctor_contains_unexpandable_root(ground, quiet_doctor, monkeypatch):
     assert "Config root" in result.output
 
 
-@pytest.mark.parametrize(("argv", "mode_args"), [
-    (argv, mode_args)
-    for argv in (["start"], ["start", "--detach"], ["run", "claude", "test"])
-    for mode_args in ([], ["--docker"], ["--docker-direct"])
-    if argv[0] != "run" or mode_args != ["--docker"]
-])
+@pytest.mark.parametrize(
+    ("argv", "mode_args"),
+    [
+        (argv, mode_args)
+        for argv in (["start"], ["start", "--detach"], ["run", "claude", "test"])
+        for mode_args in ([], ["--docker"], ["--docker-direct"])
+        if argv[0] != "run" or mode_args != ["--docker"]
+    ],
+)
 @pytest.mark.parametrize(
     "failure",
     [
-        "overlap", "malformed", "unreadable", "root", "sessions", "utf8",
-        "default-root", "sessions-dotdot", "workspace-dotdot",
+        "overlap",
+        "malformed",
+        "unreadable",
+        "root",
+        "sessions",
+        "utf8",
+        "default-root",
+        "sessions-dotdot",
+        "workspace-dotdot",
     ],
 )
 def test_cli_managed_gate_before_real_workflow(

@@ -154,9 +154,7 @@ def test_unmanaged_collision_and_managed_edit_fail_closed(tmp_path: Path) -> Non
 
 
 @pytest.mark.parametrize("target_tool", ("claude", "codex", "opencode"))
-def test_zero_byte_native_agents_file_is_a_collision(
-    tmp_path: Path, target_tool: str
-) -> None:
+def test_zero_byte_native_agents_file_is_a_collision(tmp_path: Path, target_tool: str) -> None:
     canonical, target = _roots(tmp_path)
     _write(target / "AGENTS.md", b"")
     before = _tree(target)
@@ -987,16 +985,14 @@ def test_opencode_cli_delivers_native_plugins_not_managed_by_canonical_manifest(
     assert first.returncode == EXIT_CODES[DriftClass.CLEAN]
     assert second.returncode == EXIT_CODES[DriftClass.CLEAN]
     assert _tree(target) == after_first
-    assert {
-        item["path"] for item in state["items"]
-    } >= {PurePosixPath(path).as_posix() for path in plugins}
+    assert {item["path"] for item in state["items"]} >= {
+        PurePosixPath(path).as_posix() for path in plugins
+    }
     for path, content in plugins.items():
         assert (target / path).read_bytes() == content
 
     tracked_plugin = target / "plugins/ready-notify.js"
-    _write(
-        tracked_plugin, b"export default { id: 'fixture', setup() { return () => {}; } };\n"
-    )
+    _write(tracked_plugin, b"export default { id: 'fixture', setup() { return () => {}; } };\n")
     before_drift = _tree(target)
     drift = _run_cli(seed, canonical, target, "--profile", "opencode")
 
@@ -1650,9 +1646,7 @@ def test_cli_target_drift_line_has_the_documented_schema(tmp_path: Path, check: 
         "total": 1,
         "truncated": False,
     }
-    assert (
-        lines[2] == f'{_ITEM_PREFIX}target-drift "{target}/AGENTS.md"'
-    )
+    assert lines[2] == f'{_ITEM_PREFIX}target-drift "{target}/AGENTS.md"'
     assert "operator edit" not in result.stderr
     assert (target / "AGENTS.md").read_bytes() == b"operator edit\n"
 
@@ -1690,10 +1684,7 @@ def test_cli_item_with_a_key_and_a_reason_renders_both(tmp_path: Path) -> None:
         ("seed", "/v"),
         ("canonical-manifest", "/c"),
     ]
-    assert (
-        lines[1]
-        == f'{_ITEM_PREFIX}target-drift "/t/settings.json[hooks.Stop]"'
-    )
+    assert lines[1] == f'{_ITEM_PREFIX}target-drift "/t/settings.json[hooks.Stop]"'
 
 
 @pytest.mark.parametrize("check", (False, True))
@@ -1729,11 +1720,7 @@ def test_cli_caps_the_listed_items_and_reports_total_and_truncated(
     payload = _drift_payload(result.stderr)
     assert len(payload["items"]) == _CAP  # type: ignore[arg-type]
     assert (payload["total"], payload["truncated"]) == (total, True)
-    item_lines = [
-        line
-        for line in result.stderr.splitlines()
-        if line.startswith(_ITEM_PREFIX)
-    ]
+    item_lines = [line for line in result.stderr.splitlines() if line.startswith(_ITEM_PREFIX)]
     assert len(item_lines) == _CAP
 
 

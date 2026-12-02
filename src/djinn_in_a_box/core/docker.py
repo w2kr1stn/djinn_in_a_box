@@ -202,10 +202,7 @@ def _image_alias_variants(target: Path) -> tuple[Path, ...]:
 
 
 def _validate_mount_target(target: Path) -> None:
-    if any(
-        target == root or target.is_relative_to(root)
-        for root in _FORBIDDEN_MOUNT_TARGET_ROOTS
-    ):
+    if any(target == root or target.is_relative_to(root) for root in _FORBIDDEN_MOUNT_TARGET_ROOTS):
         msg = f"Mount target {target} is not allowed under /proc, /sys, or /dev"
         raise MountSpecificationError(msg)
 
@@ -277,7 +274,8 @@ class NestedDeclaration:
 
 
 def nested_declarations(
-    targets: Iterable[tuple[str, str | Path]], mounts: tuple[ContainerMount, ...],
+    targets: Iterable[tuple[str, str | Path]],
+    mounts: tuple[ContainerMount, ...],
 ) -> tuple[NestedDeclaration, ...]:
     """Classify strict descendants of invocation binds, deferring invalid declarations."""
     enclosing_targets = tuple(_normalize_mount_target(mount.target) for mount in mounts)
@@ -365,8 +363,7 @@ def resolve_container_mounts(
         msg = f"Mount target {_WORKSPACE_PATH} is reserved for --here"
         raise MountSpecificationError(msg)
     source_mounts = [
-        (resolve_mount_path(source), target, read_only)
-        for source, target, read_only in parsed
+        (resolve_mount_path(source), target, read_only) for source, target, read_only in parsed
     ]
 
     mounts: list[ContainerMount] = []
@@ -387,9 +384,7 @@ def resolve_container_mounts(
         if resolved_target is None:
             resolved_target = _derived_mount_target(source, assigned_targets)
         assigned_targets.add(resolved_target)
-        mounts.append(
-            ContainerMount(source=source, target=resolved_target, read_only=read_only)
-        )
+        mounts.append(ContainerMount(source=source, target=resolved_target, read_only=read_only))
 
     return tuple(mounts)
 
@@ -463,7 +458,10 @@ def _run_captured(
 
 
 def _run_streamed(
-    cmd: list[str], *, cwd: Path | None = None, env: dict[str, str] | None = None,
+    cmd: list[str],
+    *,
+    cwd: Path | None = None,
+    env: dict[str, str] | None = None,
 ) -> RunResult:
     """Run a subprocess with stdout/stderr *inherited*, so its output is live.
 
@@ -486,7 +484,11 @@ def _run_streamed(
     """
     try:
         result = subprocess.run(
-            cmd, stdin=subprocess.DEVNULL, cwd=cwd, env=env, check=False,
+            cmd,
+            stdin=subprocess.DEVNULL,
+            cwd=cwd,
+            env=env,
+            check=False,
         )
         return RunResult(returncode=result.returncode)
     except FileNotFoundError as e:
@@ -697,9 +699,7 @@ def _decode_timeout_output(
 ) -> tuple[str, str]:
     """Decode stdout/stderr from a TimeoutExpired exception."""
     stdout = (
-        exc.stdout.decode(errors="replace")
-        if isinstance(exc.stdout, bytes)
-        else (exc.stdout or "")
+        exc.stdout.decode(errors="replace") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
     )
     stderr = (
         exc.stderr.decode(errors="replace")
@@ -712,8 +712,12 @@ def _decode_timeout_output(
 def _docker_list(cmd: list[str], *, timeout: float | None = None) -> list[str] | None:
     try:
         result = subprocess.run(
-            cmd, capture_output=True, text=True, check=False,
-            timeout=timeout, stdin=subprocess.DEVNULL,
+            cmd,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=timeout,
+            stdin=subprocess.DEVNULL,
         )
     except subprocess.TimeoutExpired:
         warning("Docker container discovery timed out")
@@ -757,7 +761,9 @@ def ensure_network(name: str = DJINN_NETWORK) -> bool:
 
 
 def get_compose_files(
-    docker_mode: DockerMode = DockerMode.NONE, *, guest: bool = False,
+    docker_mode: DockerMode = DockerMode.NONE,
+    *,
+    guest: bool = False,
 ) -> list[str]:
     """Get Compose inputs in merge order, with the isolated network overlay for guests."""
     project_root = get_project_root()
@@ -928,8 +934,10 @@ def get_sops_age_key_mount_args(config: AppConfig) -> list[str]:
         )
         raise SopsAgeKeyFileError(msg)
     return [
-        "-v", f"{key_file}:{SOPS_AGE_KEY_TARGET}:ro",
-        "-e", f"SOPS_AGE_KEY_FILE={SOPS_AGE_KEY_TARGET}",
+        "-v",
+        f"{key_file}:{SOPS_AGE_KEY_TARGET}:ro",
+        "-e",
+        f"SOPS_AGE_KEY_FILE={SOPS_AGE_KEY_TARGET}",
     ]
 
 
@@ -1026,20 +1034,15 @@ def _canonicalize_runtime_mount_args(args: list[str]) -> list[str]:
                 raise RuntimeMountSpecificationError(
                     f"Volume flag {argument!r} requires a specification"
                 )
-            source, target, mode = _normalize_runtime_mount_specification(
-                canonical_args[index + 1]
-            )
-            canonical_args[index + 1] = (
-                f"{source}:{target}" + (f":{mode}" if mode is not None else "")
+            source, target, mode = _normalize_runtime_mount_specification(canonical_args[index + 1])
+            canonical_args[index + 1] = f"{source}:{target}" + (
+                f":{mode}" if mode is not None else ""
             )
             index += 2
         elif argument.startswith("--volume="):
-            source, target, mode = _normalize_runtime_mount_specification(
-                argument.split("=", 1)[1]
-            )
-            canonical_args[index] = (
-                f"--volume={source}:{target}"
-                + (f":{mode}" if mode is not None else "")
+            source, target, mode = _normalize_runtime_mount_specification(argument.split("=", 1)[1])
+            canonical_args[index] = f"--volume={source}:{target}" + (
+                f":{mode}" if mode is not None else ""
             )
             index += 1
         elif argument.startswith("--volume") or argument.startswith("--mount"):
@@ -1459,8 +1462,14 @@ def resolve_declared_entries(
     entries = declarations or inspect_declarations(
         config.mounts if config else {}, config.environment if config else {}
     )
-    for key in (*GIT_ENVIRONMENT, *agent_docker.SELECTORS, "DOCKER_ENABLED",
-                "DOCKER_DIRECT", "DJINN_FIREWALL_GATE", "DJINN_EGRESS_ALLOW"):
+    for key in (
+        *GIT_ENVIRONMENT,
+        *agent_docker.SELECTORS,
+        "DOCKER_ENABLED",
+        "DOCKER_DIRECT",
+        "DJINN_FIREWALL_GATE",
+        "DJINN_EGRESS_ALLOW",
+    ):
         if caller_env and key in caller_env:
             raise DeclarationSpecificationError(f"caller environment.{key} is reserved by Djinn")
     errors = {d.identity: d.error for d in entries.diagnostics}
@@ -1475,17 +1484,24 @@ def resolve_declared_entries(
                 source = f"{DECLARED_VOLUME_PREFIX}{name}"
                 if source.startswith(agent_docker.ENDPOINT_PREFIX):
                     raise ValueError("volume name is reserved for agent Docker endpoints")
-                if source in ({v for values in VOLUME_CATEGORIES.values() for v in values}
-                              | PROTECTED_INTERNAL_VOLUMES):
+                if source in (
+                    {v for values in VOLUME_CATEGORIES.values() for v in values}
+                    | PROTECTED_INTERNAL_VOLUMES
+                ):
                     raise ValueError(f"volume '{source}' conflicts with built-in volume '{source}'")
                 kind = "volume"
             else:
                 source = _declared_bind_source(mount)
                 kind = "bind"
-            resolved.append(ResolvedDeclaration(
-                name, kind, source, target,
-                mount.read_only if isinstance(mount, BindDeclaration) else False,
-            ))
+            resolved.append(
+                ResolvedDeclaration(
+                    name,
+                    kind,
+                    source,
+                    target,
+                    mount.read_only if isinstance(mount, BindDeclaration) else False,
+                )
+            )
         except (ValueError, MountSpecificationError) as exc:
             errors[identity] = declaration_error("mounts", name, str(exc))
 
@@ -1535,7 +1551,8 @@ def resolve_declared_entries(
         cause = check_execution_input(mount.source)
         if cause is not None:
             errors[f"mounts.{mount.name}"] = declaration_error(
-                "mounts", mount.name,
+                "mounts",
+                mount.name,
                 f"writable source '{mount.source}' {cause}; "
                 "set read_only = true or remove the mount",
             )
@@ -2137,7 +2154,9 @@ def _agent_firewall(
         logs = _run_captured([owner.docker_path, "logs", actual["Id"]], timeout=5)
         raise RuntimeError(
             f"Agent Docker firewall failed (exit {result.stdout.strip() or result.returncode}): "
-            + logs.stdout + logs.stderr + result.stderr
+            + logs.stdout
+            + logs.stderr
+            + result.stderr
         )
     if host_runtime.inspect_owned_resource(
         owner.resources[service], owner.generation, owner.docker_path
@@ -2400,8 +2419,14 @@ def _prepare_companions(
     if options.docker_mode is DockerMode.AGENT:
         try:
             _prepare_agent_docker(config, options, fragment, owner)
-        except (OSError, ValueError, RuntimeError, KeyError, TypeError,
-                subprocess.SubprocessError) as exc:
+        except (
+            OSError,
+            ValueError,
+            RuntimeError,
+            KeyError,
+            TypeError,
+            subprocess.SubprocessError,
+        ) as exc:
             raise RuntimeMountSpecificationError(f"Agent Docker preparation failed: {exc}") from exc
     if options.egress is not None:
         return
@@ -2509,11 +2534,13 @@ def _prepare_companions(
                     if owned:
                         started_at = (
                             owned.get("State", {}).get("StartedAt")
-                            if owned.get("State", {}).get("Running") is True else None
+                            if owned.get("State", {}).get("Running") is True
+                            else None
                         )
                         with suppress(Exception):
                             post_mortem.record(
-                                "helper-fallback", docker_path=DOCKER_EXECUTABLE,
+                                "helper-fallback",
+                                docker_path=DOCKER_EXECUTABLE,
                                 candidates=[
                                     post_mortem.Candidate(record["id"], True, record["id"]),
                                 ],
@@ -2527,14 +2554,19 @@ def _prepare_companions(
                             if started_at:
                                 with suppress(Exception):
                                     post_mortem.mark_terminated(
-                                        DOCKER_EXECUTABLE, record["id"], started_at,
+                                        DOCKER_EXECUTABLE,
+                                        record["id"],
+                                        started_at,
                                     )
                         if result.success:
                             owner.forget(endpoint.service)
                         else:
                             warning(f"Failed to remove desktop helper: {result.stderr}")
                 except (
-                    OSError, ValueError, RuntimeError, subprocess.SubprocessError
+                    OSError,
+                    ValueError,
+                    RuntimeError,
+                    subprocess.SubprocessError,
                 ) as cleanup_error:
                     warning(f"Desktop cleanup preserved resources: {cleanup_error}")
             try:
@@ -2582,8 +2614,15 @@ def validate_egress_inputs(
     """Check run-controlled hooks and targets without provisioning runtime resources."""
     declarations = inspect_declarations(config.mounts, config.environment)
     hook_names = {
-        "GLIBC_TUNABLES", "GCONV_PATH", "LOCPATH", "NLSPATH", "BASH_ENV", "ENV",
-        "BASHOPTS", "SHELLOPTS", "ZDOTDIR",
+        "GLIBC_TUNABLES",
+        "GCONV_PATH",
+        "LOCPATH",
+        "NLSPATH",
+        "BASH_ENV",
+        "ENV",
+        "BASHOPTS",
+        "SHELLOPTS",
+        "ZDOTDIR",
     }
     for key in (*config.environment, *(env or {})):
         if key in hook_names or key.startswith(("LD_", "BASH_FUNC_")):
@@ -2600,9 +2639,7 @@ def validate_egress_inputs(
         try:
             target = _resolve_image_aliases(_normalize_mount_target(path))
         except MountSpecificationError as exc:
-            raise EgressSpecificationError(
-                escape_nonprintable(f"{setting}: {exc}")
-            ) from exc
+            raise EgressSpecificationError(escape_nonprintable(f"{setting}: {exc}")) from exc
         if target in (Path("/"), Path("/home"), Path("/home/dev")) or any(
             target == root or target.is_relative_to(root) or root.is_relative_to(target)
             for root in map(Path, ("/bin", "/sbin", "/usr", "/etc", "/lib", "/lib64", "/run"))
@@ -2627,21 +2664,30 @@ class RunRefusedError(RuntimeError):
 
 
 _RUN_CHECK_ERRORS = (
-    OSError, ValueError, KeyError, TypeError, RuntimeError, GitSSHError,
+    OSError,
+    ValueError,
+    KeyError,
+    TypeError,
+    RuntimeError,
+    GitSSHError,
     subprocess.SubprocessError,
 )
 
 
 def _guest_source_check(
-    config: AppConfig, options: ContainerOptions, *,
-    resolved: dict[str, Any] | None = None, mount_args: list[str] | None = None,
+    config: AppConfig,
+    options: ContainerOptions,
+    *,
+    resolved: dict[str, Any] | None = None,
+    mount_args: list[str] | None = None,
 ) -> Callable[[str | Path, Path], Path]:
     """Check unescaped bind sources, sharing a lazy inventory within each phase."""
     storage: dict[str, Path] = {}
 
     def inventory() -> dict[str, tuple[Path, str, str]]:
         roots = host_sealing.protected_host_roots(
-            (identity.key_file for identity in config.git.identities.values()), timeout=30,
+            (identity.key_file for identity in config.git.identities.values()),
+            timeout=30,
         )
         for name in ("Docker data root", "helper backing storage"):
             storage[name] = host_sealing.canonical(roots.pop(name))
@@ -2651,13 +2697,17 @@ def _guest_source_check(
         }
 
     protected = _execution_input_check(
-        inventory_factory=inventory, noun="protected host path", raise_errors=True,
+        inventory_factory=inventory,
+        noun="protected host path",
+        raise_errors=True,
     )
 
     def check(source: str | Path, target: Path) -> Path:
         # Only the approved overlay bind may carry host Docker authority.
-        if (options.docker_mode is DockerMode.DIRECT
-                and str(source) == str(target) == "/var/run/docker.sock"):
+        if (
+            options.docker_mode is DockerMode.DIRECT
+            and str(source) == str(target) == "/var/run/docker.sock"
+        ):
             return Path(source)
         try:
             path = host_sealing.canonical(source, strict=True)
@@ -2678,7 +2728,8 @@ def _guest_source_check(
             remedy = (
                 "start from a subdirectory, or use `--mount <dir>:ro` for a directory "
                 "outside the private state"
-                if target == _WORKSPACE_PATH else "change --mount, the declaration or code_dir"
+                if target == _WORKSPACE_PATH
+                else "change --mount, the declaration or code_dir"
             )
             raise RunRefusedError(f"Bind {source} → {target}: {cause}; {remedy}; refusing")
         return path
@@ -2697,9 +2748,22 @@ def _guest_source_check(
         else:
             service = resolved["services"]["dev"]
             allowed = {
-                "build", "cap_add", "command", "container_name", "deploy", "entrypoint",
-                "environment", "extra_hosts", "hostname", "image", "networks", "stdin_open",
-                "tty", "user", "volumes", "working_dir",
+                "build",
+                "cap_add",
+                "command",
+                "container_name",
+                "deploy",
+                "entrypoint",
+                "environment",
+                "extra_hosts",
+                "hostname",
+                "image",
+                "networks",
+                "stdin_open",
+                "tty",
+                "user",
+                "volumes",
+                "working_dir",
             }
             for key in service:
                 if key not in allowed:
@@ -2737,9 +2801,12 @@ def _guest_source_check(
                         missing="volume",
                     )
                     if volume is not None:
-                        device = host_sealing.volume_bind_source({
-                            "Name": name, "PlannedVolume": volume,
-                        })
+                        device = host_sealing.volume_bind_source(
+                            {
+                                "Name": name,
+                                "PlannedVolume": volume,
+                            }
+                        )
                         if device is not None:
                             check(device, Path(mount["target"]))
                 elif kind != "tmpfs":
@@ -2756,7 +2823,8 @@ def _guest_source_check(
 
 
 def _guest_mount_args(
-    args: list[str], check: Callable[[str | Path, Path], Path],
+    args: list[str],
+    check: Callable[[str | Path, Path], Path],
 ) -> list[str]:
     """Resolve managed sources while retaining their already assigned targets."""
     result: list[str] = []
@@ -2795,13 +2863,19 @@ def _guest_direct_check() -> None:
 
 
 def _run_preflight(
-    args: list[str], config: AppConfig, project_root: Path, host_env: dict[str, str],
+    args: list[str],
+    config: AppConfig,
+    project_root: Path,
+    host_env: dict[str, str],
 ) -> dict[str, Any]:
     """Resolve exactly the guest invocation and require its isolated default network."""
     try:
         result = _run_compose(
-            [*args, "config", "--format", "json"], config=config, cwd=project_root,
-            timeout=30, env=host_env,
+            [*args, "config", "--format", "json"],
+            config=config,
+            cwd=project_root,
+            timeout=30,
+            env=host_env,
         )
     except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError) as exc:
         raise RunRefusedError(
@@ -2885,7 +2959,8 @@ def _remove_run(identifier: str, grace: int) -> bool:
                     and labels.get(host_runtime.RUN_LABEL) == match[1]
                     and labels.get("com.docker.compose.project") == COMPOSE_PROJECT
                     and labels.get("com.docker.compose.service") == "dev"
-                    and isinstance(docker_id, str) and bool(docker_id)
+                    and isinstance(docker_id, str)
+                    and bool(docker_id)
                     and (name == "/" + target if run_id else docker_id == identifier)
                 )
                 if not verified:
@@ -2897,7 +2972,12 @@ def _remove_run(identifier: str, grace: int) -> bool:
                 return True
             try:
                 host_runtime.run_runtime_command(
-                    DOCKER_EXECUTABLE, "stop", "-t", str(grace), docker_id, timeout=15,
+                    DOCKER_EXECUTABLE,
+                    "stop",
+                    "-t",
+                    str(grace),
+                    docker_id,
+                    timeout=15,
                 )
             except Exception as exc:
                 if gone(exc):
@@ -2917,7 +2997,11 @@ def _remove_run(identifier: str, grace: int) -> bool:
                 warnings.append(f"Could not re-inspect {target}: {exc}")
             try:
                 host_runtime.run_runtime_command(
-                    DOCKER_EXECUTABLE, "rm", "-f", docker_id, timeout=15,
+                    DOCKER_EXECUTABLE,
+                    "rm",
+                    "-f",
+                    docker_id,
+                    timeout=15,
                 )
                 return True
             except Exception as exc:
@@ -2979,7 +3063,8 @@ def compose_run(
     run_id = uuid4().hex[:12] if guest else None
     container_name = (
         f"djinn-run-{run_id}"
-        if guest else _SERVICE_CONTAINER_NAMES.get(service, f"djinn-{service}")
+        if guest
+        else _SERVICE_CONTAINER_NAMES.get(service, f"djinn-{service}")
     )
 
     cmd = [DOCKER_EXECUTABLE, "compose", *compose_files, "run", "--rm", "--name", container_name]
@@ -3003,7 +3088,8 @@ def compose_run(
     mounts = tuple(
         ContainerMount(
             source_check(mount.source, mount.target) if source_check else mount.source,
-            _normalize_mount_target(mount.target), mount.read_only,
+            _normalize_mount_target(mount.target),
+            mount.read_only,
         )
         for mount in options.mounts
     )
@@ -3037,14 +3123,19 @@ def compose_run(
         caller_env=env,
     )
     declarations.require_valid()
-    skipped = {entry.name for entry in nested_declarations(
-        ((mount.name, mount.target) for mount in declarations.mounts), mounts,
-    )}
+    skipped = {
+        entry.name
+        for entry in nested_declarations(
+            ((mount.name, mount.target) for mount in declarations.mounts),
+            mounts,
+        )
+    }
     declarations.mounts = [mount for mount in declarations.mounts if mount.name not in skipped]
     if source_check:
         declarations.mounts = [
             replace(mount, source=str(source_check(mount.source, mount.target)))
-            if mount.kind == "bind" else mount
+            if mount.kind == "bind"
+            else mount
             for mount in declarations.mounts
         ]
     validate_container_mounts(
@@ -3110,8 +3201,14 @@ def compose_run(
             _guest_source_check(config, options, resolved=resolved, mount_args=cmd)
             try:
                 result = subprocess.run(
-                    cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                    cwd=project_root, env=host_env, timeout=timeout, check=False,
+                    cmd,
+                    stdin=subprocess.DEVNULL,
+                    capture_output=True,
+                    text=True,
+                    cwd=project_root,
+                    env=host_env,
+                    timeout=timeout,
+                    check=False,
                 )
                 return RunResult(result.returncode, stdout=result.stdout, stderr=result.stderr)
             except subprocess.TimeoutExpired as exc:
@@ -3135,8 +3232,14 @@ def compose_run(
         with _compose_override(fragment, prefix="djinn-run-") as override_path:
             cmd[2 + len(compose_files) : 2 + len(compose_files)] = ["-f", str(override_path)]
             if git_delivery is not None:
-                _guard_dev_creation(config, compose_files, override_path, git_delivery,
-                                    _volume_specs_from_mount_args(cmd), env_vars)
+                _guard_dev_creation(
+                    config,
+                    compose_files,
+                    override_path,
+                    git_delivery,
+                    _volume_specs_from_mount_args(cmd),
+                    env_vars,
+                )
                 _require_agent_observer(options, git_delivery)
             try:
                 if interactive:
@@ -3282,9 +3385,13 @@ def compose_up_detached(
         caller_env=env,
     )
     declarations.require_valid()
-    skipped = {entry.name for entry in nested_declarations(
-        ((mount.name, mount.target) for mount in declarations.mounts), mounts,
-    )}
+    skipped = {
+        entry.name
+        for entry in nested_declarations(
+            ((mount.name, mount.target) for mount in declarations.mounts),
+            mounts,
+        )
+    }
     declarations.mounts = [mount for mount in declarations.mounts if mount.name not in skipped]
     validate_container_mounts(
         mounts,
@@ -3334,12 +3441,14 @@ def compose_up_detached(
     service_override["volumes"] = [*volume_specs, *declared_service.get("volumes", [])]
     service_override["environment"] = {**environment, **declared_service.get("environment", {})}
     if service == "dev":
-        service_override["ports"] = [{
-            "target": OPENCODE_CONTAINER_PORT,
-            "published": str(config.serve.opencode_host_port),
-            "host_ip": "127.0.0.1",
-            "protocol": "tcp",
-        }]
+        service_override["ports"] = [
+            {
+                "target": OPENCODE_CONTAINER_PORT,
+                "published": str(config.serve.opencode_host_port),
+                "host_ip": "127.0.0.1",
+                "protocol": "tcp",
+            }
+        ]
     fragment["services"][service] = service_override
     container_name = _SERVICE_CONTAINER_NAMES.get(service, f"djinn-{service}")
     if service == "dev" and options.docker_mode is DockerMode.AGENT:
@@ -3543,7 +3652,11 @@ def compose_down(config: AppConfig | None = None) -> RunResult:
             try:
                 listed = _run_captured(
                     [
-                        DOCKER_EXECUTABLE, "ps", "-aq", "--no-trunc", "--filter",
+                        DOCKER_EXECUTABLE,
+                        "ps",
+                        "-aq",
+                        "--no-trunc",
+                        "--filter",
                         f"label=com.docker.compose.project={COMPOSE_PROJECT}",
                     ],
                     timeout=5,
@@ -3553,8 +3666,7 @@ def compose_down(config: AppConfig | None = None) -> RunResult:
                 compose_targets.update(listed.stdout.split())
                 # A stale state dev_id must not filter out a dev that clean removes.
                 candidates.extend(
-                    post_mortem.Candidate(identity, True, identity)
-                    for identity in compose_targets
+                    post_mortem.Candidate(identity, True, identity) for identity in compose_targets
                 )
             except Exception:
                 post_mortem.notify_failure("inspect")
@@ -3580,14 +3692,21 @@ def compose_down(config: AppConfig | None = None) -> RunResult:
                 )
             with suppress(Exception):
                 post_mortem.record(
-                    "clean", docker_path=DOCKER_EXECUTABLE, candidates=candidates,
+                    "clean",
+                    docker_path=DOCKER_EXECUTABLE,
+                    candidates=candidates,
                     runtime_generation=state["generation"] if state else None,
                 )
             runs = _run_captured(
                 [
-                    DOCKER_EXECUTABLE, "ps", "-aq", "--no-trunc", "--filter",
+                    DOCKER_EXECUTABLE,
+                    "ps",
+                    "-aq",
+                    "--no-trunc",
+                    "--filter",
                     f"label=com.docker.compose.project={COMPOSE_PROJECT}",
-                    "--filter", f"label={host_runtime.RUN_LABEL}",
+                    "--filter",
+                    f"label={host_runtime.RUN_LABEL}",
                 ],
                 timeout=5,
             )
@@ -3612,9 +3731,7 @@ def compose_down(config: AppConfig | None = None) -> RunResult:
                 if state.get("dev_id"):
                     owned.add(state["dev_id"])
                 if not listed.success or set(listed.stdout.split()) - owned:
-                    return RunResult(
-                        1, stderr="unknown project resources; preserving resources"
-                    )
+                    return RunResult(1, stderr="unknown project resources; preserving resources")
             hostctl.stop_helper_locked(remove=True)
             actual = host_runtime.inspect_object(
                 _SERVICE_CONTAINER_NAMES["dev"], DOCKER_EXECUTABLE, missing="container"
@@ -3632,7 +3749,8 @@ def compose_down(config: AppConfig | None = None) -> RunResult:
                     if actual.get("State", {}).get("Running") is True:
                         with suppress(Exception):
                             post_mortem.mark_terminated(
-                                DOCKER_EXECUTABLE, str(actual["Id"]),
+                                DOCKER_EXECUTABLE,
+                                str(actual["Id"]),
                                 actual["State"].get("StartedAt", ""),
                             )
                 if not result.success:
@@ -3683,7 +3801,9 @@ def compose_down(config: AppConfig | None = None) -> RunResult:
                     for identity, started_at in compose_running.items():
                         with suppress(Exception):
                             post_mortem.mark_terminated(
-                                DOCKER_EXECUTABLE, identity, started_at,
+                                DOCKER_EXECUTABLE,
+                                identity,
+                                started_at,
                             )
             if not result.success:
                 return result
@@ -3763,9 +3883,7 @@ def delete_volumes(names: list[str]) -> dict[str, bool]:
     return {name: delete_volume(name) for name in names}
 
 
-def get_existing_volumes_by_category(
-    category: str, config: AppConfig | None = None
-) -> list[str]:
+def get_existing_volumes_by_category(category: str, config: AppConfig | None = None) -> list[str]:
     defined_volumes = volume_categories(config).get(category, [])
     return [vol for vol in defined_volumes if volume_exists(vol)]
 
@@ -4129,15 +4247,16 @@ def restore_sync_path(
     except (PathContainmentError, OSError) as error:
         remedy = (
             f"\n{_sync_refusal_remedy(target, error)}"
-            if isinstance(error, PathContainmentError) else ""
+            if isinstance(error, PathContainmentError)
+            else ""
         )
-        return SyncRestoreResult(
-            returncode=1, stderr=f"Failed to clear {target}: {error}{remedy}"
-        )
+        return SyncRestoreResult(returncode=1, stderr=f"Failed to clear {target}: {error}{remedy}")
 
     result = _run_captured(["tar", "xzf", str(archive), "-C", str(target)], pass_fds=inherit_fds)
     return SyncRestoreResult(
-        returncode=result.returncode, stdout=result.stdout, stderr=result.stderr,
+        returncode=result.returncode,
+        stdout=result.stdout,
+        stderr=result.stderr,
         extraction_admitted=True,
     )
 

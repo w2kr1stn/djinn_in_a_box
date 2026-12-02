@@ -239,12 +239,15 @@ def test_absent_helper_volume_uses_data_root(fake_owner):
 def test_guest_helper_inspection_requires_exact_container_absence(fake_owner, message):
     _, _, objects, log = fake_owner
     if message is not None:
-        write_json(objects, {
-            hostctl.HELPER_NAME: {
-                "State": {"Running": True},
-                "Config": {"Labels": {hostctl.GENERATION_LABEL: "window"}},
+        write_json(
+            objects,
+            {
+                hostctl.HELPER_NAME: {
+                    "State": {"Running": True},
+                    "Config": {"Labels": {hostctl.GENERATION_LABEL: "window"}},
+                },
             },
-        })
+        )
         behavior(fake_owner, errors={f"container inspect {hostctl.HELPER_NAME}": message})
         with pytest.raises(host_runtime.GitSSHError, match="ownership is unknown"):
             hostctl.inspect_helper()
@@ -279,9 +282,12 @@ def test_guest_storage_inspection_requires_exact_volume_absence(fake_owner, tmp_
             docker._guest_source_check(config, docker.ContainerOptions())(backing, Path("/review"))
     else:
         assert host_sealing.docker_storage_roots() == (data, data)
-        assert docker._guest_source_check(config, docker.ContainerOptions())(
-            config.code_dir, Path("/review")
-        ) == config.code_dir
+        assert (
+            docker._guest_source_check(config, docker.ContainerOptions())(
+                config.code_dir, Path("/review")
+            )
+            == config.code_dir
+        )
     assert ["volume", "inspect", hostctl.HOSTCTL_STATE_VOLUME] in calls(log)
 
 
@@ -299,7 +305,10 @@ def compose_guest(boundary, monkeypatch):
     def execute(args, **kwargs):
         if args[1:3] == ["volume", "inspect"]:
             return subprocess.CompletedProcess(
-                args, 1, "", f"Error response from daemon: get {args[3]}: no such volume",
+                args,
+                1,
+                "",
+                f"Error response from daemon: get {args[3]}: no such volume",
             )
         launches.append((args, kwargs))
         return subprocess.CompletedProcess(args, 0, "", "")
@@ -324,13 +333,15 @@ def test_phase_one_still_checks_left_out_declared_binds(compose_guest, tmp_path,
     g = compose_guest
     source = g.runtime / "private" if source_kind == "protected" else tmp_path / "missing"
     g.config.mounts["hidden"] = {
-        "source": str(source), "target": "/home/dev/workspace/hidden", "read_only": True,
+        "source": str(source),
+        "target": "/home/dev/workspace/hidden",
+        "read_only": True,
     }
     here = tmp_path / "here"
     here.mkdir()
-    options = docker.ContainerOptions(mounts=(
-        docker.ContainerMount(here, Path("/home/dev/workspace")),
-    ))
+    options = docker.ContainerOptions(
+        mounts=(docker.ContainerMount(here, Path("/home/dev/workspace")),)
+    )
     diagnostic = "host runtime" if source_kind == "protected" else "cannot verify"
     with pytest.raises(docker.RunRefusedError, match=diagnostic):
         docker.compose_run(g.config, options, interactive=False)
@@ -339,17 +350,22 @@ def test_phase_one_still_checks_left_out_declared_binds(compose_guest, tmp_path,
 
 @pytest.mark.parametrize("outer", ["/home/dev/workspace", "/review", "/home/dev/mount/tools"])
 def test_guest_filters_nested_declarations_after_source_checks(
-    compose_guest, tmp_path, monkeypatch, outer,
+    compose_guest,
+    tmp_path,
+    monkeypatch,
+    outer,
 ):
     g = compose_guest
     source, here = tmp_path / "source", tmp_path / "here"
     source.mkdir()
     here.mkdir()
-    g.config.mounts.update({
-        "bind": {"source": str(source), "target": f"{outer}/bind", "read_only": True},
-        "volume": VolumeDeclaration(volume=True, target=f"{outer}/data", backup="none"),
-        "control": {"source": str(source), "target": "/srv/data", "read_only": True},
-    })
+    g.config.mounts.update(
+        {
+            "bind": {"source": str(source), "target": f"{outer}/bind", "read_only": True},
+            "volume": VolumeDeclaration(volume=True, target=f"{outer}/data", backup="none"),
+            "control": {"source": str(source), "target": "/srv/data", "read_only": True},
+        }
+    )
     source_check = docker._guest_source_check
     substitutions = []
 
@@ -363,14 +379,21 @@ def test_guest_filters_nested_declarations_after_source_checks(
         return substitute
 
     monkeypatch.setattr(docker, "_guest_source_check", checked_sources)
-    assert docker.compose_run(g.config, docker.ContainerOptions(mounts=(
-        docker.ContainerMount(here, Path(outer)),
-    )), interactive=False).success
+    assert docker.compose_run(
+        g.config,
+        docker.ContainerOptions(mounts=(docker.ContainerMount(here, Path(outer)),)),
+        interactive=False,
+    ).success
     fragment = g.fragments[0]
-    assert fragment["services"]["dev"]["volumes"] == [{
-        "type": "bind", "source": str(source), "target": "/srv/data",
-        "read_only": True, "bind": {"create_host_path": False},
-    }]
+    assert fragment["services"]["dev"]["volumes"] == [
+        {
+            "type": "bind",
+            "source": str(source),
+            "target": "/srv/data",
+            "read_only": True,
+            "bind": {"create_host_path": False},
+        }
+    ]
     assert fragment.get("volumes", {}) == {}
     targets = fragment["services"]["dev"]["environment"]["DJINN_DECLARED_VOLUME_TARGETS"]
     assert json.loads(targets) == []
@@ -401,38 +424,52 @@ def test_runtime_state_hardlink_is_refused(compose_guest, tmp_path, phase):
 def test_real_resolved_carrier_shape_passes(compose_guest):
     g = compose_guest
     names = (
-        "djinn-opencode-data", "djinn-packages", "djinn-uv-cache", "djinn-tools-cache",
-        "djinn-vscode-server", "djinn-vscode-workspaces",
+        "djinn-opencode-data",
+        "djinn-packages",
+        "djinn-uv-cache",
+        "djinn-tools-cache",
+        "djinn-vscode-server",
+        "djinn-vscode-workspaces",
     )
-    g.resolved.update({
-        "name": docker.COMPOSE_PROJECT,
-        "volumes": {name: {"name": name} for name in names},
-        "x-extension": {"description": "Compose extension"},
-    })
+    g.resolved.update(
+        {
+            "name": docker.COMPOSE_PROJECT,
+            "volumes": {name: {"name": name} for name in names},
+            "x-extension": {"description": "Compose extension"},
+        }
+    )
     g.resolved["networks"]["default"]["ipam"] = {}
-    g.resolved["services"]["dev"].update({
-        "build": {"context": str(g.config.code_dir), "dockerfile": "Dockerfile"},
-        "cap_add": ["NET_ADMIN"],
-        "command": ["zsh"],
-        "container_name": "djinn",
-        "deploy": {"resources": {"limits": {"memory": "1073741824"}}},
-        "entrypoint": ["/entrypoint.sh"],
-        "environment": {"TZ": "UTC"},
-        "extra_hosts": ["host.docker.internal=host-gateway"],
-        "hostname": "djinn",
-        "image": "djinn-in-a-box:latest",
-        "stdin_open": True,
-        "tty": True,
-        "user": "0:0",
-        "working_dir": "/home/dev/projects",
-        "volumes": [
-            {"type": "bind", "source": str(g.config.code_dir), "target": "/workspace",
-             "bind": {"create_host_path": True}},
-            *({"type": "volume", "source": name, "target": f"/cache/{name}", "volume": {}}
-              for name in names),
-            {"type": "tmpfs", "target": "/scratch", "tmpfs": {"size": 1024}},
-        ],
-    })
+    g.resolved["services"]["dev"].update(
+        {
+            "build": {"context": str(g.config.code_dir), "dockerfile": "Dockerfile"},
+            "cap_add": ["NET_ADMIN"],
+            "command": ["zsh"],
+            "container_name": "djinn",
+            "deploy": {"resources": {"limits": {"memory": "1073741824"}}},
+            "entrypoint": ["/entrypoint.sh"],
+            "environment": {"TZ": "UTC"},
+            "extra_hosts": ["host.docker.internal=host-gateway"],
+            "hostname": "djinn",
+            "image": "djinn-in-a-box:latest",
+            "stdin_open": True,
+            "tty": True,
+            "user": "0:0",
+            "working_dir": "/home/dev/projects",
+            "volumes": [
+                {
+                    "type": "bind",
+                    "source": str(g.config.code_dir),
+                    "target": "/workspace",
+                    "bind": {"create_host_path": True},
+                },
+                *(
+                    {"type": "volume", "source": name, "target": f"/cache/{name}", "volume": {}}
+                    for name in names
+                ),
+                {"type": "tmpfs", "target": "/scratch", "tmpfs": {"size": 1024}},
+            ],
+        }
+    )
     assert docker.compose_run(g.config, docker.ContainerOptions(), interactive=False).success
     assert len(g.launches) == 1
 
@@ -446,7 +483,11 @@ def named_volume_guest(fake_owner, monkeypatch):
     monkeypatch.setattr(docker, "get_shell_mount_args", lambda *a: [])
     monkeypatch.setattr(docker, "_zone_overlay_mount_args_and_targets", lambda *a: ([], ()))
     return SimpleNamespace(
-        owner=fake_owner, config=config, objects=objects, log=log, runtime=runtime,
+        owner=fake_owner,
+        config=config,
+        objects=objects,
+        log=log,
+        runtime=runtime,
     )
 
 
@@ -459,23 +500,37 @@ def run_named_volume(guest, name, *, volume=None, error=None, read_only=False):
     resolved["volumes"] = {"alias": {"name": name}}
     write_json(guest.objects, {name: volume} if volume is not None else {})
     behavior(
-        guest.owner, compose_config=resolved,
+        guest.owner,
+        compose_config=resolved,
         errors={f"volume inspect {name}": error} if error else {},
     )
     return docker.compose_run(guest.config, docker.ContainerOptions(), interactive=False)
 
 
-@pytest.mark.parametrize("name", [
-    "unknown-volume", "djinn-agent-docker", "djinn-hostctl-state", "djinn-desktop-dbus",
-    "djinn-desktop-audio", "djinn-in-a-box_cache",
-])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "unknown-volume",
+        "djinn-agent-docker",
+        "djinn-hostctl-state",
+        "djinn-desktop-dbus",
+        "djinn-desktop-audio",
+        "djinn-in-a-box_cache",
+    ],
+)
 def test_resolved_named_volume_requires_allowed_name(named_volume_guest, name):
     g = named_volume_guest
     with pytest.raises(docker.RunRefusedError, match=f"volume {name}.*; refusing"):
-        run_named_volume(g, name, volume={
-            "Name": name, "Driver": "local", "Options": None,
-            "Mountpoint": str(g.objects.parent / "docker-data/volumes" / name / "_data"),
-        })
+        run_named_volume(
+            g,
+            name,
+            volume={
+                "Name": name,
+                "Driver": "local",
+                "Options": None,
+                "Mountpoint": str(g.objects.parent / "docker-data/volumes" / name / "_data"),
+            },
+        )
     assert not any(args[:1] == ["compose"] and "run" in args for args in calls(g.log))
 
 
@@ -484,7 +539,9 @@ def test_resolved_named_local_volume_passes(named_volume_guest, options):
     g = named_volume_guest
     name = "djinn-uv-cache"
     assert run_named_volume(
-        g, name, volume={"Name": name, "Driver": "local", "Options": options},
+        g,
+        name,
+        volume={"Name": name, "Driver": "local", "Options": options},
     ).success
     assert ["volume", "inspect", name] in calls(g.log)
 
@@ -495,7 +552,9 @@ def test_resolved_declared_volume_passes_in_every_category(named_volume_guest, b
     g.config.mounts["scratch"] = VolumeDeclaration(volume=True, target="/scratch", backup=backup)
     name = "djinn-scratch"
     assert run_named_volume(
-        g, name, volume={"Name": name, "Driver": "local", "Options": None},
+        g,
+        name,
+        volume={"Name": name, "Driver": "local", "Options": None},
     ).success
     assert ["volume", "inspect", name] in calls(g.log)
 
@@ -506,12 +565,15 @@ def test_resolved_absent_named_volume_passes(named_volume_guest):
     assert ["volume", "inspect", "djinn-uv-cache"] in calls(g.log)
 
 
-@pytest.mark.parametrize("message", [
-    "Error response from daemon: get djinn-uv-cache: No such volume",
-    "Error response from daemon: No such container: djinn-uv-cache",
-    "Error response from daemon: open /x: no such file or directory",
-    "Docker daemon unavailable",
-])
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Error response from daemon: get djinn-uv-cache: No such volume",
+        "Error response from daemon: No such container: djinn-uv-cache",
+        "Error response from daemon: open /x: no such file or directory",
+        "Docker daemon unavailable",
+    ],
+)
 def test_resolved_named_volume_inspection_failures_refuse(named_volume_guest, message):
     g = named_volume_guest
     with pytest.raises(docker.RunRefusedError, match="cannot verify djinn-uv-cache:.*; refusing"):
@@ -525,7 +587,8 @@ def test_resolved_named_bind_volume_protects_private_storage(named_volume_guest,
     g = named_volume_guest
     private = g.runtime / "private"
     volume = {
-        "Name": "djinn-uv-cache", "Driver": "local",
+        "Name": "djinn-uv-cache",
+        "Driver": "local",
         "Options": {"o": "bind", "type": "none", "device": str(private)},
     }
     with pytest.raises(docker.RunRefusedError, match="protected host path") as error:
@@ -540,18 +603,22 @@ def test_resolved_named_bind_volume_allows_scratch(named_volume_guest, tmp_path)
     scratch = tmp_path / "scratch"
     scratch.mkdir()
     volume = {
-        "Name": "djinn-uv-cache", "Driver": "local",
+        "Name": "djinn-uv-cache",
+        "Driver": "local",
         "Options": {"o": "bind", "type": "none", "device": str(scratch)},
     }
     assert run_named_volume(g, "djinn-uv-cache", volume=volume).success
     assert ["volume", "inspect", "djinn-uv-cache"] in calls(g.log)
 
 
-@pytest.mark.parametrize(("driver", "options"), [
-    ("remote", None),
-    ("local", {"type": "nfs", "device": "server:/cache", "o": "addr=server"}),
-    ("local", {"device": "/cache"}),
-])
+@pytest.mark.parametrize(
+    ("driver", "options"),
+    [
+        ("remote", None),
+        ("local", {"type": "nfs", "device": "server:/cache", "o": "addr=server"}),
+        ("local", {"device": "/cache"}),
+    ],
+)
 def test_resolved_named_volume_unknown_provenance_refuses(named_volume_guest, driver, options):
     g = named_volume_guest
     volume = {"Name": "djinn-uv-cache", "Driver": driver, "Options": options}
@@ -577,13 +644,16 @@ def test_unknown_resolved_volume_type_is_refused(compose_guest, kind):
     assert not compose_guest.launches
 
 
-@pytest.mark.parametrize(("key", "value"), [
-    ("driver", "local"),
-    ("driver_opts", {"device": "/host", "o": "bind", "type": "none"}),
-    ("external", True),
-    ("labels", {"example": "value"}),
-    ("future_option", True),
-])
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("driver", "local"),
+        ("driver_opts", {"device": "/host", "o": "bind", "type": "none"}),
+        ("external", True),
+        ("labels", {"example": "value"}),
+        ("future_option", True),
+    ],
+)
 def test_resolved_volume_definition_options_are_refused(compose_guest, key, value):
     compose_guest.resolved["services"]["dev"]["volumes"] = [
         {"type": "volume", "source": "cache", "target": "/review"},

@@ -34,7 +34,9 @@ time.sleep(float(sys.argv[2]))
 def hold(path, seconds):
     child = REAL_POPEN(
         [sys.executable, "-c", HOLDER, str(path), str(seconds)],
-        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        text=True,
     )
     assert child.stdout.readline().strip() == "held"
     return child
@@ -54,7 +56,9 @@ sys.stdin.read()
 def hold_until_eof(path, seconds):
     child = REAL_POPEN(
         [sys.executable, "-c", HOLDER_UNTIL_EOF, str(path), str(seconds)],
-        stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
     )
     assert child.stdout.readline().strip() == "held"
     return child
@@ -77,7 +81,8 @@ def assert_control_lock_held(path):
 @pytest.fixture
 def window(tmp_path, monkeypatch):
     value = {
-        "Id": "helper-a", "State": {"Running": True},
+        "Id": "helper-a",
+        "State": {"Running": True},
         "Config": {"Labels": {hostctl.GENERATION_LABEL: "generation-a"}},
     }
     root = hostctl.state_root()
@@ -130,18 +135,30 @@ def window(tmp_path, monkeypatch):
     monkeypatch.setattr(hostctl, "command", command)
     monkeypatch.setattr(hostctl, "node_status", lambda *a: {"BackendState": "Running"})
     monkeypatch.setattr(hostctl, "prepare_trust", lambda *a: {})
-    monkeypatch.setattr(hostctl, "admission_assessment", lambda *a: {
-        "creator": None, "dev_id": None, "sealing": "sealed",
-    })
+    monkeypatch.setattr(
+        hostctl,
+        "admission_assessment",
+        lambda *a: {
+            "creator": None,
+            "dev_id": None,
+            "sealing": "sealed",
+        },
+    )
     monkeypatch.setattr(hostctl, "commit_assessment", lambda *a: None)
     monkeypatch.setattr(hostctl, "admit_locked", admit)
     monkeypatch.setattr(hostctl, "verify_agent", lambda *a: None)
     monkeypatch.setattr(hostctl, "journal", journaled)
-    monkeypatch.setattr(host_runtime.subprocess, "Popen", lambda *a, **kw: SimpleNamespace(
-        poll=lambda: 0, returncode=0,
-    ))
-    monkeypatch.setattr(host_runtime.signal, "signal", lambda sig, handler:
-                        state.signals.__setitem__(sig, handler))
+    monkeypatch.setattr(
+        host_runtime.subprocess,
+        "Popen",
+        lambda *a, **kw: SimpleNamespace(
+            poll=lambda: 0,
+            returncode=0,
+        ),
+    )
+    monkeypatch.setattr(
+        host_runtime.signal, "signal", lambda sig, handler: state.signals.__setitem__(sig, handler)
+    )
     monkeypatch.setattr(host_runtime.time, "monotonic", lambda: state.clock)
     monkeypatch.setattr(host_runtime.time, "sleep", sleep)
 
@@ -154,17 +171,32 @@ def window(tmp_path, monkeypatch):
     state.journal = journaled
     state.sleep = sleep
     state.run = lambda: host_runtime.observe_hostctl(
-        "helper-a", "generation-a", "/isolated/docker", tmp_path / "records",
+        "helper-a",
+        "generation-a",
+        "/isolated/docker",
+        tmp_path / "records",
     )
-    state.rows = lambda: [json.loads(line) for line in
-                          (root / "journal.jsonl").read_text().splitlines()]
+    state.rows = lambda: [
+        json.loads(line) for line in (root / "journal.jsonl").read_text().splitlines()
+    ]
     return state
 
 
-@pytest.mark.parametrize("path", [
-    "gap", "external", "refused", "unexpected", "pre-admission", "partial-admission",
-    "SIGTERM", "SIGINT", "SIGHUP", "two-signals",
-])
+@pytest.mark.parametrize(
+    "path",
+    [
+        "gap",
+        "external",
+        "refused",
+        "unexpected",
+        "pre-admission",
+        "partial-admission",
+        "SIGTERM",
+        "SIGINT",
+        "SIGHUP",
+        "two-signals",
+    ],
+)
 def test_every_exit_closes_under_long_control_hold(window, monkeypatch, path):
     """H2: prove closure while the 31 s holder still owns the lock, then release it."""
     holder = None
@@ -200,13 +232,16 @@ def test_every_exit_closes_under_long_control_hold(window, monkeypatch, path):
 
     def verify(*args):
         if holder is not None and path in ("SIGTERM", "SIGINT", "SIGHUP", "two-signals"):
-            handler = window.signals[getattr(signal, path) if path != "two-signals"
-                                     else signal.SIGTERM]
+            handler = window.signals[
+                getattr(signal, path) if path != "two-signals" else signal.SIGTERM
+            ]
             try:
                 handler(signal.SIGTERM, None)
             finally:
-                assert all(window.signals[s] == signal.SIG_IGN for s in
-                           (signal.SIGTERM, signal.SIGINT, signal.SIGHUP))
+                assert all(
+                    window.signals[s] == signal.SIG_IGN
+                    for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
+                )
                 # A second delivery is ignored while cancellation waits for a checkpoint.
                 if path == "two-signals":
                     assert window.signals[signal.SIGHUP] == signal.SIG_IGN
@@ -216,8 +251,10 @@ def test_every_exit_closes_under_long_control_hold(window, monkeypatch, path):
     def inspect():
         if holder is not None and window.clock >= 2:
             closure_states.append(window.helper["State"]["Running"])
-            assert all(window.signals[s] == signal.SIG_IGN for s in
-                       (signal.SIGTERM, signal.SIGINT, signal.SIGHUP))
+            assert all(
+                window.signals[s] == signal.SIG_IGN
+                for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
+            )
         return window.inspect()
 
     monkeypatch.setattr(host_runtime, "inspect_dev", tick)
@@ -225,13 +262,20 @@ def test_every_exit_closes_under_long_control_hold(window, monkeypatch, path):
     monkeypatch.setattr(hostctl, "verify_agent", verify)
     monkeypatch.setattr(hostctl, "inspect_helper", inspect)
     if path == "external":
-        monkeypatch.setattr(hostctl, "admission_assessment", lambda *a: {
-            "creator": None, "dev_id": "dev-a", "sealing": "sealed",
-        })
+        monkeypatch.setattr(
+            hostctl,
+            "admission_assessment",
+            lambda *a: {
+                "creator": None,
+                "dev_id": "dev-a",
+                "sealing": "sealed",
+            },
+        )
     if path == "refused":
         # Remain in opening until the holder has started; refusal happens before another guard.
-        monkeypatch.setattr(hostctl, "admission_assessment", lambda *a: None if holder is None
-                            else assess())
+        monkeypatch.setattr(
+            hostctl, "admission_assessment", lambda *a: None if holder is None else assess()
+        )
     if path in ("pre-admission", "partial-admission"):
         guard = hostctl.control_guard
 
@@ -252,8 +296,10 @@ def test_every_exit_closes_under_long_control_hold(window, monkeypatch, path):
                 raise KeyboardInterrupt
             start_holder()
             raise KeyError("before admission")
-        monkeypatch.setattr(hostctl, "prepare_trust" if path == "pre-admission"
-                            else "admit_locked", partial)
+
+        monkeypatch.setattr(
+            hostctl, "prepare_trust" if path == "pre-admission" else "admit_locked", partial
+        )
     try:
         if path in ("unexpected", "pre-admission"):
             with pytest.raises(KeyError):
@@ -303,8 +349,9 @@ def test_publication_skips_keep_checks_and_catch_up(window, monkeypatch):
         if not holders:
             publications.append((window.root / "observation.json").read_text())
             inodes.append((window.root / "observation.json").stat().st_ino)
-            holders.extend(hold(window.root / name, 31) for name in
-                           ("control.lock", "journal.lock"))
+            holders.extend(
+                hold(window.root / name, 31) for name in ("control.lock", "journal.lock")
+            )
         elif all(p.poll() is not None for p in holders):
             # One complete round after release must publish the fresh observation.
             current = (window.root / "observation.json").read_text()
@@ -344,6 +391,7 @@ def test_final_probe_never_stops_a_foreign_helper(window, monkeypatch, foreign):
             else:
                 window.helper["Config"]["Labels"][hostctl.GENERATION_LABEL] = "generation-b"
         return window.inspect()
+
     monkeypatch.setattr(hostctl, "inspect_helper", inspect)
     window.run()
     assert not window.stops
@@ -501,7 +549,8 @@ def test_refreshed_row_is_not_repeated_at_closure(window, monkeypatch):
     monkeypatch.setattr(hostctl, "journal", journal)
     window.run()
     assert [(row["event"], row.get("attempt")) for row in window.rows()] == [
-        ("relay-close-failed", 4), ("relay-closed", None),
+        ("relay-close-failed", 4),
+        ("relay-closed", None),
     ]
 
 
@@ -564,9 +613,13 @@ def test_shared_stop_verification_contract(window, monkeypatch, strict, after):
 
     monkeypatch.setattr(hostctl, "inspect_helper", inspect)
     monkeypatch.setattr(hostctl, "command", command)
-    monkeypatch.setattr(hostctl, "reconcile", lambda *a, **kw: (_ for _ in ()).throw(
-        hostctl.HostctlError("Docker logs failed (exit 1)"),
-    ))
+    monkeypatch.setattr(
+        hostctl,
+        "reconcile",
+        lambda *a, **kw: (_ for _ in ()).throw(
+            hostctl.HostctlError("Docker logs failed (exit 1)"),
+        ),
+    )
     if strict:
         if after == "running":
             with pytest.raises(hostctl.HostctlError, match="termination"):
@@ -576,18 +629,28 @@ def test_shared_stop_verification_contract(window, monkeypatch, strict, after):
             assert outcome is (after_value if after == "stopped" else None)
         assert inspected == [True]
     else:
-        with pytest.raises(hostctl.HostctlError, match=(
-            "changed during teardown" if after in (None, "foreign", "foreign-generation") else
-            "termination" if after == "running" else "logs failed"
-        )):
+        with pytest.raises(
+            hostctl.HostctlError,
+            match=(
+                "changed during teardown"
+                if after in (None, "foreign", "foreign-generation")
+                else "termination"
+                if after == "running"
+                else "logs failed"
+            ),
+        ):
             hostctl.stop_helper_locked()
         assert inspected == [False, True]
 
 
 def test_guarded_closure_ignores_post_stop_diagnostic_failure(window, monkeypatch):
-    monkeypatch.setattr(hostctl, "reconcile", lambda *a, **kw: (_ for _ in ()).throw(
-        hostctl.HostctlError("Docker logs failed (exit 1)"),
-    ))
+    monkeypatch.setattr(
+        hostctl,
+        "reconcile",
+        lambda *a, **kw: (_ for _ in ()).throw(
+            hostctl.HostctlError("Docker logs failed (exit 1)"),
+        ),
+    )
     window.run()
     assert window.stops == ["helper-a"]
     assert [r["event"] for r in window.rows()] == ["relay-closed"]
@@ -704,9 +767,15 @@ def test_doctor_pending_uses_produced_journal(window, monkeypatch, daemon, snaps
     monkeypatch.setattr(host_runtime.time, "sleep", abort)
     with pytest.raises(SystemExit):
         window.run()
-    monkeypatch.setattr(hostctl, "snapshot", lambda: (_ for _ in ()).throw(
-        hostctl.HostctlError("snapshot failed"),
-    ) if snapshot_error else {"helper": "helper-a", "state": "open"})
+    monkeypatch.setattr(
+        hostctl,
+        "snapshot",
+        lambda: (_ for _ in ()).throw(
+            hostctl.HostctlError("snapshot failed"),
+        )
+        if snapshot_error
+        else {"helper": "helper-a", "state": "open"},
+    )
     monkeypatch.setattr(host_runtime, "inspect_object", lambda *a, **kw: window.helper)
     rows = hostctl_checks(None, daemon=daemon)
     row = next(r for r in rows if r.name == "Hostctl journal")
@@ -717,10 +786,21 @@ def test_doctor_pending_uses_produced_journal(window, monkeypatch, daemon, snaps
     assert ("unverifiable" in row.detail) is (not daemon)
 
 
-@pytest.mark.parametrize("outcome", [
-    "relay-closed", "relay-closed-unlocked", "off", "expiry", "new-generation",
-    "relay-refused", "absent", "stopped", "foreign", "daemon-socket",
-])
+@pytest.mark.parametrize(
+    "outcome",
+    [
+        "relay-closed",
+        "relay-closed-unlocked",
+        "off",
+        "expiry",
+        "new-generation",
+        "relay-refused",
+        "absent",
+        "stopped",
+        "foreign",
+        "daemon-socket",
+    ],
+)
 @pytest.mark.parametrize("daemon", [False, True])
 def test_doctor_clear_precedence(window, monkeypatch, outcome, daemon):
     # Produce a failed and then verified outcome through the observer itself.
@@ -765,12 +845,24 @@ def test_doctor_clear_precedence(window, monkeypatch, outcome, daemon):
         return window.helper
 
     monkeypatch.setattr(host_runtime, "inspect_object", inspect)
-    monkeypatch.setattr(hostctl, "snapshot", lambda: (_ for _ in ()).throw(
-        hostctl.HostctlError("snapshot failed"),
-    ))
+    monkeypatch.setattr(
+        hostctl,
+        "snapshot",
+        lambda: (_ for _ in ()).throw(
+            hostctl.HostctlError("snapshot failed"),
+        ),
+    )
     row = next(r for r in hostctl_checks(None, daemon=daemon) if r.name == "Hostctl journal")
-    pending = ("relay-refused", "daemon-socket") if daemon else (
-        "relay-refused", "daemon-socket", "absent", "stopped", "foreign",
+    pending = (
+        ("relay-refused", "daemon-socket")
+        if daemon
+        else (
+            "relay-refused",
+            "daemon-socket",
+            "absent",
+            "stopped",
+            "foreign",
+        )
     )
     assert (row.status is Status.FAIL) is (outcome in pending)
 
@@ -895,9 +987,13 @@ def test_doctor_tail_is_bounded(window, monkeypatch):
     with journal.open("a") as stream:
         stream.write("x" * 100000 + "\n")
     hostctl.journal("relay-close-failed", generation="generation-b", attempt=1)
-    monkeypatch.setattr(hostctl, "snapshot", lambda: (_ for _ in ()).throw(
-        hostctl.HostctlError("snapshot failed"),
-    ))
+    monkeypatch.setattr(
+        hostctl,
+        "snapshot",
+        lambda: (_ for _ in ()).throw(
+            hostctl.HostctlError("snapshot failed"),
+        ),
+    )
     reads = []
     original = type(journal).open
 
@@ -1088,13 +1184,18 @@ def test_doctor_counts_all_produced_failures(window, monkeypatch):
     window.run()
     window.helper["State"]["Running"] = True
     monkeypatch.setattr(host_runtime, "inspect_object", lambda *a, **k: window.helper)
-    monkeypatch.setattr(hostctl, "snapshot", lambda: (_ for _ in ()).throw(
-        hostctl.HostctlError("snapshot failed"),
-    ))
+    monkeypatch.setattr(
+        hostctl,
+        "snapshot",
+        lambda: (_ for _ in ()).throw(
+            hostctl.HostctlError("snapshot failed"),
+        ),
+    )
     row = next(r for r in hostctl_checks(None, daemon=True) if r.name == "Hostctl journal")
     assert row.status is Status.FAIL and "failed 3×" in row.detail
-    assert all(r["generation"] == "generation-a" and r["helper_id"] == "helper-a"
-               for r in window.rows())
+    assert all(
+        r["generation"] == "generation-a" and r["helper_id"] == "helper-a" for r in window.rows()
+    )
 
 
 def test_post_stop_marker_failure_is_not_stop_failure(window, monkeypatch):
@@ -1173,12 +1274,15 @@ def test_unknown_closure_inspection_retries(window, monkeypatch, failure):
     assert window.stops == ["helper-a"]
 
 
-@pytest.mark.parametrize("error", [
-    hostctl.HostctlError("state ownership invalid"),
-    # private_directory() raises GitSSHError when the state directory mode is not 0700.
-    host_runtime.GitSSHError("Git runtime directory must be owned by you with mode 0700"),
-    ValueError("malformed state"),
-])
+@pytest.mark.parametrize(
+    "error",
+    [
+        hostctl.HostctlError("state ownership invalid"),
+        # private_directory() raises GitSSHError when the state directory mode is not 0700.
+        host_runtime.GitSSHError("Git runtime directory must be owned by you with mode 0700"),
+        ValueError("malformed state"),
+    ],
+)
 def test_unavailable_guard_also_falls_back(window, monkeypatch, error):
     guard = hostctl.control_guard
 
@@ -1207,10 +1311,15 @@ def test_real_signals_during_long_control_hold(tmp_path, signum):
     """Actual signal delivery to an admitted observer while another PID owns the lock."""
     root = hostctl.state_root()
     store = tmp_path / "helper.json"
-    store.write_text(json.dumps({
-        "Id": "helper-a", "State": {"Running": True},
-        "Config": {"Labels": {hostctl.GENERATION_LABEL: "generation-a"}},
-    }))
+    store.write_text(
+        json.dumps(
+            {
+                "Id": "helper-a",
+                "State": {"Running": True},
+                "Config": {"Labels": {hostctl.GENERATION_LABEL: "generation-a"}},
+            }
+        )
+    )
     hostctl.save_private("opening.json", {"generation": "generation-a", "dev_id": None})
     script = """import json, pathlib, sys, types
 from djinn_in_a_box.core import host_runtime, hostctl
@@ -1252,20 +1361,27 @@ host_runtime.observe_hostctl('helper-a', 'generation-a', '/isolated/docker')
     started = REAL_MONOTONIC()
     with log.open("w") as output:
         observer = REAL_POPEN(
-            [sys.executable, "-c", script, str(store)], stdin=subprocess.DEVNULL,
-            stdout=output, stderr=subprocess.STDOUT,
+            [sys.executable, "-c", script, str(store)],
+            stdin=subprocess.DEVNULL,
+            stdout=output,
+            stderr=subprocess.STDOUT,
         )
         try:
             until(lambda: (root / "observation.json").exists())
             holder = hold_until_eof(root / "control.lock", 31)
             os.kill(observer.pid, signal.SIGTERM if signum == "pair" else signum)
             if signum == "pair":
+
                 def ignored():
                     status = Path(f"/proc/{observer.pid}/status").read_text().splitlines()
-                    mask = int(next(line.split()[1] for line in status
-                                    if line.startswith("SigIgn:")), 16)
-                    return all(mask & (1 << (int(sig) - 1)) for sig in
-                               (signal.SIGTERM, signal.SIGINT, signal.SIGHUP))
+                    mask = int(
+                        next(line.split()[1] for line in status if line.startswith("SigIgn:")), 16
+                    )
+                    return all(
+                        mask & (1 << (int(sig) - 1))
+                        for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
+                    )
+
                 until(ignored)
                 os.kill(observer.pid, signal.SIGINT)
                 os.kill(observer.pid, signal.SIGHUP)
@@ -1275,8 +1391,7 @@ host_runtime.observe_hostctl('helper-a', 'generation-a', '/isolated/docker')
             assert returncode == 0, log.read_text()
             assert_control_lock_held(root / "control.lock")
             assert not json.loads(store.read_text())["State"]["Running"]
-            rows = [json.loads(line) for line in
-                    (root / "journal.jsonl").read_text().splitlines()]
+            rows = [json.loads(line) for line in (root / "journal.jsonl").read_text().splitlines()]
             assert_control_lock_held(root / "control.lock")
             assert rows[-1]["event"] == "relay-closed-unlocked"
             assert_control_lock_held(root / "control.lock")
@@ -1295,9 +1410,13 @@ host_runtime.observe_hostctl('helper-a', 'generation-a', '/isolated/docker')
 def test_doctor_malformed_live_inspection_is_unknown(window, monkeypatch):
     hostctl.journal("relay-close-failed", generation="generation-a", attempt=1)
     monkeypatch.setattr(host_runtime, "inspect_object", lambda *a, **kw: {"Config": None})
-    monkeypatch.setattr(hostctl, "snapshot", lambda: (_ for _ in ()).throw(
-        hostctl.HostctlError("snapshot failed"),
-    ))
+    monkeypatch.setattr(
+        hostctl,
+        "snapshot",
+        lambda: (_ for _ in ()).throw(
+            hostctl.HostctlError("snapshot failed"),
+        ),
+    )
     row = next(r for r in hostctl_checks(None, daemon=True) if r.name == "Hostctl journal")
     assert row.status is Status.FAIL and "failed 1×" in row.detail
 
@@ -1426,9 +1545,12 @@ def test_guarded_closure_reconciles_real_expiry_after_stop(window, monkeypatch, 
         reconciled.append(helper)
         assert kwargs == {"wait": 0.5}
         real_reconcile(helper, **kwargs)
+
     expiry = {
-        "event": "expiry", "generation": "generation-a",
-        "deadline": "2026-10-21T12:00:00Z", "time": "2026-10-21T12:00:00Z",
+        "event": "expiry",
+        "generation": "generation-a",
+        "deadline": "2026-10-21T12:00:00Z",
+        "time": "2026-10-21T12:00:00Z",
     }
 
     def command(*args, **kwargs):
@@ -1478,10 +1600,14 @@ def test_unlocked_closure_does_not_reconcile(window, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "failure", [OSError, KeyError, RuntimeError, KeyboardInterrupt, SystemExit],
+    "failure",
+    [OSError, KeyError, RuntimeError, KeyboardInterrupt, SystemExit],
 )
 def test_guarded_reconcile_failure_is_logged_once_without_retry(
-    window, monkeypatch, capsys, failure,
+    window,
+    monkeypatch,
+    capsys,
+    failure,
 ):
     reconciled = []
 
@@ -1608,9 +1734,11 @@ def test_real_warning_sink_failure_never_interrupts_closure(window, monkeypatch,
         return window.command(*args, **kwargs)
 
     if path == "reconcile":
+
         def reconcile(helper, **kwargs):
             assert not helper["State"]["Running"]
             raise OSError("expiry log unavailable")
+
         monkeypatch.setattr(hostctl, "reconcile", reconcile)
     elif path == "publication-timeout":
         monkeypatch.setattr(hostctl, "journal", lambda *a, **kw: False)
@@ -1624,10 +1752,15 @@ def test_real_warning_sink_failure_never_interrupts_closure(window, monkeypatch,
         )
     else:
         assert window.clock == 60
-    assert any({
-        "retry": "closure pending;", "reconcile": "expiry reconciliation failed",
-        "publication-timeout": "publication timed out",
-    }[path] in text for text in writes)
+    assert any(
+        {
+            "retry": "closure pending;",
+            "reconcile": "expiry reconciliation failed",
+            "publication-timeout": "publication timed out",
+        }[path]
+        in text
+        for text in writes
+    )
 
 
 def test_diagnostic_timestamp_failure_cannot_abort_retry(window, monkeypatch):
@@ -1675,7 +1808,7 @@ def test_journal_repairs_partial_first_append(window, monkeypatch, wait):
         def write(self, data):
             writes.append(data)
             if len(writes) == 1:
-                self.stream.write(data[:len(data) // 2])
+                self.stream.write(data[: len(data) // 2])
                 self.stream.flush()
                 raise OSError("partial first append")
             return self.stream.write(data)
@@ -1714,7 +1847,7 @@ def test_partial_outcome_retry_remains_visible_to_doctor(window, monkeypatch):
         def write(self, data):
             if '"event": "relay-closed"' in data and not injected:
                 injected.append(True)
-                self.stream.write(data[:len(data) // 2])
+                self.stream.write(data[: len(data) // 2])
                 self.stream.flush()
                 raise OSError("partial outcome append")
             return self.stream.write(data)
@@ -1908,8 +2041,11 @@ def test_cancellation_checkpoints_are_structural():
     import inspect
 
     observer = ast.parse(inspect.getsource(host_runtime.observe_hostctl)).body[0]
-    handler = next(node for node in observer.body
-                   if isinstance(node, ast.FunctionDef) and node.name == "cancelled")
+    handler = next(
+        node
+        for node in observer.body
+        if isinstance(node, ast.FunctionDef) and node.name == "cancelled"
+    )
     assert not any(isinstance(node, ast.Raise) for node in ast.walk(handler))
     main_try = next(node for node in observer.body if isinstance(node, ast.Try))
     loop = next(node for node in main_try.body if isinstance(node, ast.While))
@@ -1917,8 +2053,10 @@ def test_cancellation_checkpoints_are_structural():
     def cancellation_return(node):
         return (
             isinstance(node, ast.If)
-            and isinstance(node.test, ast.Name) and node.test.id == "cancel_requested"
-            and len(node.body) == 1 and isinstance(node.body[0], ast.Return)
+            and isinstance(node.test, ast.Name)
+            and node.test.id == "cancel_requested"
+            and len(node.body) == 1
+            and isinstance(node.body[0], ast.Return)
         )
 
     assert cancellation_return(loop.body[0]), "cancellation must be checked before each round"
@@ -1929,7 +2067,8 @@ def test_cancellation_checkpoints_are_structural():
                 continue
             for index, statement in enumerate(value):
                 if (
-                    isinstance(statement, ast.Expr) and isinstance(statement.value, ast.Call)
+                    isinstance(statement, ast.Expr)
+                    and isinstance(statement.value, ast.Call)
                     and isinstance(statement.value.func, ast.Attribute)
                     and isinstance(statement.value.func.value, ast.Name)
                     and statement.value.func.value.id == "time"
@@ -1943,12 +2082,18 @@ def test_cancellation_checkpoints_are_structural():
 
 
 @pytest.mark.parametrize("signum", [signal.SIGTERM, signal.SIGINT, signal.SIGHUP])
-@pytest.mark.parametrize("boundary", [
-    "before-closure", "before-first-ignore", "after-first-ignore", "during-closure",
-    "second-signal",
-])
+@pytest.mark.parametrize(
+    "boundary",
+    [
+        "before-closure",
+        "before-first-ignore",
+        "after-first-ignore",
+        "during-closure",
+        "second-signal",
+    ],
+)
 def test_real_signals_at_closure_boundaries(tmp_path, signum, boundary):
-    script = '''import copy, json, linecache, os, pathlib, signal, sys, types
+    script = """import copy, json, linecache, os, pathlib, signal, sys, types
 from djinn_in_a_box.core import host_runtime, hostctl
 root = pathlib.Path(sys.argv[1])
 signum = int(sys.argv[2])
@@ -2034,12 +2179,14 @@ rows = [json.loads(line) for line in (root / 'journal.jsonl').read_text().splitl
 (root / 'result.json').write_text(json.dumps({
     'running': helper['State']['Running'], 'stops': stops, 'sent': sent,
     'verified': verified, 'escaped': escaped, 'clock': clock[0], 'rows': rows}))
-'''
+"""
     result_path = tmp_path / "result.json"
     with (tmp_path / "observer.log").open("w") as log:
         child = REAL_POPEN(
             [sys.executable, "-c", script, str(tmp_path), str(int(signum)), boundary],
-            stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+            stdin=subprocess.DEVNULL,
+            stdout=log,
+            stderr=subprocess.STDOUT,
         )
         try:
             assert child.wait(timeout=5) == 0, (tmp_path / "observer.log").read_text()
@@ -2104,7 +2251,7 @@ def test_recovered_journal_allows_reconcile_and_clean(window, monkeypatch, wait,
         def write(self, data):
             if not injected:
                 injected.append(True)
-                self.stream.write(data[:len(data) // 2])
+                self.stream.write(data[: len(data) // 2])
                 self.stream.flush()
                 raise OSError("partial append")
             return self.stream.write(data)
@@ -2152,18 +2299,37 @@ def test_recovered_journal_allows_reconcile_and_clean(window, monkeypatch, wait,
             continue
         if isinstance(row, dict):
             rows.append(row)
-    assert sum(row["event"] == "expiry" and row["generation"] == "generation-a"
-               for row in rows) == 1
+    assert (
+        sum(row["event"] == "expiry" and row["generation"] == "generation-a" for row in rows) == 1
+    )
 
 
-@pytest.mark.parametrize("outcome", [
-    "stopped", "found-stopped", "absent", "other-id", "other-generation", "vanished-after-stop",
-])
-@pytest.mark.parametrize(("unknown", "broken_log"), [
-    (False, False), (True, False), (True, True),
-], ids=["inspectable", "later-unknown", "unknown-and-log-error"])
+@pytest.mark.parametrize(
+    "outcome",
+    [
+        "stopped",
+        "found-stopped",
+        "absent",
+        "other-id",
+        "other-generation",
+        "vanished-after-stop",
+    ],
+)
+@pytest.mark.parametrize(
+    ("unknown", "broken_log"),
+    [
+        (False, False),
+        (True, False),
+        (True, True),
+    ],
+    ids=["inspectable", "later-unknown", "unknown-and-log-error"],
+)
 def test_guard_descriptor_close_preserves_verified_outcome(
-    window, monkeypatch, outcome, unknown, broken_log,
+    window,
+    monkeypatch,
+    outcome,
+    unknown,
+    broken_log,
 ):
     import errno
 
